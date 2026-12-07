@@ -1505,6 +1505,10 @@ formatNumber(val) {
                 },
 
                 deleteTsContract(contract) {
+                    if (!this.isAdmin()) {
+                        this.triggerToast('Chỉ Quản trị viên (Admin) mới được xóa trường khỏi danh mục hợp đồng tuyển sinh!');
+                        return;
+                    }
                     if (!confirm(`Bạn có chắc chắn muốn XÓA trường "${contract.schoolCode} - ${contract.schoolName}" khỏi hệ thống không?`)) {
                         return;
                     }

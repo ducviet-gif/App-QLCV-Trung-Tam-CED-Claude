@@ -1180,6 +1180,10 @@ window.AppProjectsModule = {
     },
 
     deleteChecklistStep(item) {
+        if (!this.isAdmin()) {
+            this.triggerToast('Chỉ Quản trị viên (Admin) mới được xóa bước công việc của gói thầu!');
+            return;
+        }
         if (!item) return;
         const itemName = item.stepName || item.taskContent || item.stepCode;
         if (!confirm('Bạn có chắc chắn muốn xóa việc [' + item.stepCode + ' - ' + itemName + '] khỏi dự án này?\n\n(LƯU Ý: Thao tác này chỉ xóa việc trong dự án hiện tại, hoàn toàn KHÔNG làm thay đổi Mẫu dự án gốc).')) {

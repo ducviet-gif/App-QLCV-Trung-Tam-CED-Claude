@@ -1,4 +1,4 @@
-function cleanNumberServer(val) {
+function cleanNumberServer_(val) {
   if (val === undefined || val === null || val === '') return 0;
   if (typeof val === 'number') return isNaN(val) ? 0 : Math.round(val);
   var digits = String(val).replace(/\D/g, '');
@@ -22,7 +22,7 @@ const PROJECT_SHEETS = {
 /**
  * Định dạng tiêu đề bảng đẹp mắt: Nền Indigo, chữ trắng đậm, cố định dòng 1
  */
-function formatSheetHeader(sheet, colCount) {
+function formatSheetHeader_(sheet, colCount) {
   try {
     const headerRange = sheet.getRange(1, 1, 1, colCount);
     headerRange.setBackground('#312E81');
@@ -44,7 +44,13 @@ function formatSheetHeader(sheet, colCount) {
 /**
  * Khởi tạo toàn bộ CSDL 4 Sheet vật lý trên Google Spreadsheet từ Seed Data
  */
-function setupProjectDatabaseSheets(forceRecreate) {
+function setupProjectDatabaseSheets(token, forceRecreate) {
+  const currentUser = requireUser_(token);
+  requireAdmin_(currentUser, 'khởi tạo / tạo lại cơ sở dữ liệu Dự án CNTT');
+  return setupProjectDatabaseSheets_(forceRecreate);
+}
+
+function setupProjectDatabaseSheets_(forceRecreate) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return { success: false, message: 'Không tìm thấy Spreadsheet đang hoạt động' };
@@ -85,7 +91,7 @@ function setupProjectDatabaseSheets(forceRecreate) {
         ]);
       });
       sPrj.getRange(1, 1, rows.length, headers.length).setValues(rows);
-      formatSheetHeader(sPrj, headers.length);
+      formatSheetHeader_(sPrj, headers.length);
       results.projects = rows.length - 1;
     }
 
@@ -115,7 +121,7 @@ function setupProjectDatabaseSheets(forceRecreate) {
         ]);
       });
       sPkg.getRange(1, 1, rows.length, headers.length).setValues(rows);
-      formatSheetHeader(sPkg, headers.length);
+      formatSheetHeader_(sPkg, headers.length);
       results.packages = rows.length - 1;
     }
 
@@ -153,7 +159,7 @@ function setupProjectDatabaseSheets(forceRecreate) {
         ]);
       });
       sChk.getRange(1, 1, rows.length, headers.length).setValues(rows);
-      formatSheetHeader(sChk, headers.length);
+      formatSheetHeader_(sChk, headers.length);
       results.checklist = rows.length - 1;
     }
 
@@ -190,13 +196,13 @@ function setupProjectDatabaseSheets(forceRecreate) {
         ]);
       });
       sWf.getRange(1, 1, rows.length, headers.length).setValues(rows);
-      formatSheetHeader(sWf, headers.length);
+      formatSheetHeader_(sWf, headers.length);
       results.workflows = rows.length - 1;
     }
 
     // Clear cache để client tải lại dữ liệu mới nhất
     try {
-      clearAppCache('PROJECTS_DATA');
+      clearAppCache_('PROJECTS_DATA');
     } catch(e) {}
 
     return { 
@@ -213,10 +219,16 @@ function setupProjectDatabaseSheets(forceRecreate) {
 /**
  * Lấy toàn bộ dữ liệu dự án, gói thầu, checklist và quy trình mẫu
  */
-function fetchProjectsData() {
+function fetchProjectsData(token) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  return fetchProjectsData_();
+}
+
+function fetchProjectsData_() {
   try {
     // 1. Kiểm tra Cache trước (nếu có cache hợp lệ)
-    const cached = getAppCacheChunked('PROJECTS_DATA');
+    const cached = getAppCacheChunked_('PROJECTS_DATA');
     if (cached) {
       return { success: true, data: cached };
     }
@@ -225,7 +237,7 @@ function fetchProjectsData() {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (ss && !ss.getSheetByName(PROJECT_SHEETS.PROJECTS)) {
       try {
-        setupProjectDatabaseSheets(false);
+        setupProjectDatabaseSheets_(false);
       } catch(setupErr) {
         Logger.log('Auto setup sheets error: ' + setupErr);
       }
@@ -268,7 +280,7 @@ function fetchProjectsData() {
               if (shortNameIdx >= 0 && r[shortNameIdx]) p.shortName = r[shortNameIdx];
               if (typeIdx >= 0 && r[typeIdx]) p.typeCode = r[typeIdx];
               if (invIdx >= 0 && r[invIdx]) p.investor = r[invIdx];
-              if (budgetIdx >= 0 && r[budgetIdx] !== '') p.budgetTotal = cleanNumberServer(r[budgetIdx]);
+              if (budgetIdx >= 0 && r[budgetIdx] !== '') p.budgetTotal = cleanNumberServer_(r[budgetIdx]);
               if (stageIdx >= 0 && r[stageIdx]) p.currentStage = r[stageIdx];
               if (statusIdx >= 0 && r[statusIdx]) p.status = r[statusIdx];
               if (deadlineIdx >= 0 && r[deadlineIdx]) {
@@ -319,7 +331,7 @@ function fetchProjectsData() {
               if (shortNameIdx >= 0 && r[shortNameIdx]) pkg.shortName = r[shortNameIdx];
               if (typeIdx >= 0 && r[typeIdx]) pkg.packageType = r[typeIdx];
               if (methodIdx >= 0 && r[methodIdx]) pkg.methodCode = r[methodIdx];
-              if (budgetIdx >= 0 && r[budgetIdx] !== '') pkg.budget = cleanNumberServer(r[budgetIdx]);
+              if (budgetIdx >= 0 && r[budgetIdx] !== '') pkg.budget = cleanNumberServer_(r[budgetIdx]);
               if (durationIdx >= 0 && r[durationIdx]) pkg.duration = r[durationIdx];
               if (biddingDurationIdx >= 0 && r[biddingDurationIdx]) pkg.biddingDuration = r[biddingDurationIdx];
               if (legalBaseIdx >= 0 && r[legalBaseIdx]) pkg.legalBase = r[legalBaseIdx];
@@ -334,7 +346,7 @@ function fetchProjectsData() {
                 shortName: shortNameIdx >= 0 ? r[shortNameIdx] : '',
                 packageType: typeIdx >= 0 ? r[typeIdx] : 'Tư vấn',
                 methodCode: methodIdx >= 0 ? r[methodIdx] : 'CDT-RG',
-                budget: budgetIdx >= 0 ? cleanNumberServer(r[budgetIdx]) : 0,
+                budget: budgetIdx >= 0 ? cleanNumberServer_(r[budgetIdx]) : 0,
                 duration: durationIdx >= 0 ? r[durationIdx] : '',
                 biddingDuration: biddingDurationIdx >= 0 ? r[biddingDurationIdx] : '',
                 legalBase: legalBaseIdx >= 0 ? r[legalBaseIdx] : '',
@@ -462,7 +474,7 @@ function fetchProjectsData() {
                 orderedChecklist.splice(targetIdx, 0, item);
                 if (chkSheet) {
                   try {
-                    repositionStepInSheet(chkSheet, item.id, orderedChecklist[targetIdx - 1].id);
+                    repositionStepInSheet_(chkSheet, item.id, orderedChecklist[targetIdx - 1].id);
                   } catch(e) {}
                 }
                 break;
@@ -477,7 +489,7 @@ function fetchProjectsData() {
 
     if (data) {
       try {
-        setAppCacheChunked('PROJECTS_DATA', data, 1800);
+        setAppCacheChunked_('PROJECTS_DATA', data, 1800);
       } catch(e) {}
       return { success: true, data: data };
     }
@@ -496,7 +508,9 @@ function fetchProjectsData() {
 /**
  * Cập nhật trạng thái và ghi chú chung của một bước công việc
  */
-function updateChecklistStepStatus(stepId, newStatus, generalNote, currentUser) {
+function updateChecklistStepStatus(token, stepId, newStatus, generalNote, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!stepId) return { success: false, message: 'Thiếu ID bước công việc' };
 
@@ -534,20 +548,20 @@ function updateChecklistStepStatus(stepId, newStatus, generalNote, currentUser) 
 
     // 2. Cập nhật Cache
     try {
-      let cached = getAppCacheChunked('PROJECTS_DATA');
+      let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached && cached.checklist) {
         const itm = cached.checklist.find(c => c.id === stepId);
         if (itm) {
           if (newStatus !== undefined && newStatus !== null) itm.status = newStatus;
           if (generalNote !== undefined && generalNote !== null) itm.note = generalNote;
           putAppCacheChunked('PROJECTS_DATA', cached);
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('ALL_APP_DATA');
         }
       }
     } catch(e) {}
 
     // 3. Log history
-    logProjectHistory('CHECKLIST', stepId, 'CẬP NHẬT TRẠNG THÁI', 'Trạng thái: ' + newStatus + (generalNote ? ' | Ghi chú: ' + generalNote : ''), currentUser);
+    logProjectHistory_('CHECKLIST', stepId, 'CẬP NHẬT TRẠNG THÁI', 'Trạng thái: ' + newStatus + (generalNote ? ' | Ghi chú: ' + generalNote : ''), currentUser);
 
     return { success: true, message: 'Đã cập nhật bước ' + stepId + ' thành công' };
   } catch(err) {
@@ -559,7 +573,9 @@ function updateChecklistStepStatus(stepId, newStatus, generalNote, currentUser) 
 /**
  * Cập nhật thuộc tính dự án vào Spreadsheet và Cache
  */
-function saveProjectProperties(projectData) {
+function saveProjectProperties(token, projectData) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!projectData || !projectData.code) {
       return { success: false, message: 'Thiếu thông tin mã dự án' };
@@ -568,7 +584,7 @@ function saveProjectProperties(projectData) {
     // 1. Cập nhật Cache PROJECTS_DATA
     let currentData = null;
     try {
-      currentData = getAppCacheChunked('PROJECTS_DATA');
+      currentData = getAppCacheChunked_('PROJECTS_DATA');
     } catch(e) {}
     if (!currentData && typeof PROJECTS_SEED_DATA !== 'undefined') {
       currentData = JSON.parse(JSON.stringify(PROJECTS_SEED_DATA));
@@ -583,7 +599,7 @@ function saveProjectProperties(projectData) {
       }
       try {
         putAppCacheChunked('PROJECTS_DATA', currentData);
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('ALL_APP_DATA');
       } catch(e) {}
     }
 
@@ -595,7 +611,7 @@ function saveProjectProperties(projectData) {
         if (!prjSheet) {
           prjSheet = ss.insertSheet(PROJECT_SHEETS.PROJECTS);
           prjSheet.appendRow(['Mã DA', 'Số TT', 'Tên dự án', 'Tên viết tắt', 'Loại hình', 'Chủ đầu tư', 'Số gói', 'Tổng ngân sách (VNĐ)', 'Giai đoạn', 'Trạng thái', 'Năm thực hiện', 'Ghi chú', 'Cập nhật lúc', 'Hạn chót DA']);
-          formatSheetHeader(prjSheet, 14);
+          formatSheetHeader_(prjSheet, 14);
         }
         const headerRow = prjSheet.getRange(1, 1, 1, prjSheet.getLastColumn()).getValues()[0];
         const hLowerPrj = headerRow.map(h => String(h).trim().toLowerCase());
@@ -627,7 +643,7 @@ function saveProjectProperties(projectData) {
           else if (col === 'loại hình') rowValues[c] = projectData.typeCode || 'LH01';
           else if (col === 'chủ đầu tư' || col === 'đơn vị') rowValues[c] = projectData.investor || '';
           else if (col === 'số gói' || col === 'số gói thầu') rowValues[c] = projectData.packageCount || 0;
-          else if (col === 'tổng ngân sách (vnđ)' || col === 'tổng ngân sách' || col === 'tổng mức đầu tư') rowValues[c] = cleanNumberServer(projectData.budgetTotal) || 0;
+          else if (col === 'tổng ngân sách (vnđ)' || col === 'tổng ngân sách' || col === 'tổng mức đầu tư') rowValues[c] = cleanNumberServer_(projectData.budgetTotal) || 0;
           else if (col === 'giai đoạn') rowValues[c] = projectData.currentStage || 'Chuẩn bị đầu tư';
           else if (col === 'trạng thái') rowValues[c] = projectData.status || 'Đang triển khai';
           else if (col === 'năm thực hiện' || col === 'thời gian') rowValues[c] = projectData.years || '2026-2027';
@@ -647,7 +663,7 @@ function saveProjectProperties(projectData) {
     }
 
     // 3. Ghi log
-    logProjectHistory('PROPERTIES', projectData.code, 'CẬP NHẬT DỰ ÁN', 'Tên: ' + (projectData.shortName || projectData.name), null);
+    logProjectHistory_('PROPERTIES', projectData.code, 'CẬP NHẬT DỰ ÁN', 'Tên: ' + (projectData.shortName || projectData.name), currentUser);
 
     return { success: true, message: 'Đã lưu thuộc tính dự án thành công', data: projectData };
   } catch (err) {
@@ -658,11 +674,13 @@ function saveProjectProperties(projectData) {
 /**
  * Cập nhật thông tin chi tiết một bước công việc
  */
-function saveChecklistStepToSheet(stepData, afterStepId, currentUser) {
+function saveChecklistStepToSheet(token, stepData, afterStepId, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     // Nếu currentUser truyền vào tham số thứ 2
-    if (typeof afterStepId === 'object' && afterStepId !== null && !currentUser) {
-      currentUser = afterStepId;
+    if (typeof afterStepId === 'object' && afterStepId !== null && !_clientUser) {
+      _clientUser = afterStepId;
       afterStepId = stepData.afterStepId || '';
     }
     if (!afterStepId && stepData.afterStepId) {
@@ -672,7 +690,7 @@ function saveChecklistStepToSheet(stepData, afterStepId, currentUser) {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let s = ss.getSheetByName(PROJECT_SHEETS.CHECKLIST) || ss.getSheetByName('CHECKLIST');
     if (!s) {
-      setupProjectDatabaseSheets(false);
+      setupProjectDatabaseSheets_(false);
       s = ss.getSheetByName(PROJECT_SHEETS.CHECKLIST);
     }
 
@@ -732,7 +750,7 @@ function saveChecklistStepToSheet(stepData, afterStepId, currentUser) {
 
     // Cập nhật Cache
     try {
-      let cached = getAppCacheChunked('PROJECTS_DATA');
+      let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached && cached.checklist) {
         const idx = cached.checklist.findIndex(c => c.id === stepData.id);
         if (idx !== -1) {
@@ -748,13 +766,13 @@ function saveChecklistStepToSheet(stepData, afterStepId, currentUser) {
           cached.checklist.push(stepData);
         }
         putAppCacheChunked('PROJECTS_DATA', cached);
-        clearAppCache('ALL_APP_DATA');
+        clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {
-      clearAppCache('ALL_APP_DATA');
+      clearAppCache_('ALL_APP_DATA');
     }
 
-    logProjectHistory('CHECKLIST', stepData.id, 'SỬA BƯỚC', stepData.stepName, currentUser);
+    logProjectHistory_('CHECKLIST', stepData.id, 'SỬA BƯỚC', stepData.stepName, currentUser);
     return { success: true, message: 'Đã lưu bước công việc thành công' };
   } catch(err) {
     Logger.log('saveChecklistStepToSheet error: ' + err);
@@ -769,7 +787,9 @@ function saveChecklistStepToSheet(stepData, afterStepId, currentUser) {
 /**
  * Xóa một bước công việc khỏi dự án (BẢO TOÀN MẪU GỐC)
  */
-function deleteChecklistStepFromSheet(stepId, currentUser) {
+function deleteChecklistStepFromSheet(token, stepId, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireAdmin_(currentUser, 'xóa bước công việc của gói thầu');
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let s = ss.getSheetByName(PROJECT_SHEETS.CHECKLIST) || ss.getSheetByName('CHECKLIST');
@@ -798,15 +818,15 @@ function deleteChecklistStepFromSheet(stepId, currentUser) {
 
     // Cập nhật Cache
     try {
-      let cached = getAppCacheChunked('PROJECTS_DATA');
+      let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached && cached.checklist) {
         cached.checklist = cached.checklist.filter(c => String(c.id).trim() !== String(stepId).trim());
         putAppCacheChunked('PROJECTS_DATA', cached);
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {}
 
-    logProjectHistory('CHECKLIST', stepId, 'XÓA BƯỚC', stepName || ('ID: ' + stepId), currentUser);
+    logProjectHistory_('CHECKLIST', stepId, 'XÓA BƯỚC', stepName || ('ID: ' + stepId), currentUser);
     return { success: true, message: 'Đã xóa bước công việc thành công' };
   } catch(err) {
     Logger.log('deleteChecklistStepFromSheet error: ' + err);
@@ -814,9 +834,9 @@ function deleteChecklistStepFromSheet(stepId, currentUser) {
   }
 }
 
-function logProjectHistory(moduleCode, itemId, action, details, user) {
-  if (typeof logSystemAction === 'function') {
-    logSystemAction('Dự án CNTT', itemId, action, details, user);
+function logProjectHistory_(moduleCode, itemId, action, details, user) {
+  if (typeof logSystemAction_ === 'function') {
+    logSystemAction_('Dự án CNTT', itemId, action, details, user);
   } else {
     try {
       const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -839,7 +859,7 @@ function logProjectHistory(moduleCode, itemId, action, details, user) {
         'Dự án CNTT'
       ]);
     } catch(e) {
-      Logger.log('logProjectHistory error: ' + e);
+      Logger.log('logProjectHistory_ error: ' + e);
     }
   }
 }
@@ -848,7 +868,7 @@ function logProjectHistory(moduleCode, itemId, action, details, user) {
 /**
  * Helper ghi hoặc cập nhật dòng gói thầu vào DM_GOI_THAU theo cấu trúc tiêu đề động
  */
-function saveOrAppendPackageRow(pkgSheet, pkgData, timeStr) {
+function saveOrAppendPackageRow_(pkgSheet, pkgData, timeStr) {
   if (!pkgSheet) return;
   const numRows = pkgSheet.getLastRow();
   let headers = [];
@@ -857,7 +877,7 @@ function saveOrAppendPackageRow(pkgSheet, pkgData, timeStr) {
   } else {
     headers = ['Mã gói thầu', 'Mã dự án', 'Tên gói thầu', 'Tên ngắn', 'Phân loại', 'Hình thức LCNT', 'Dự toán (VNĐ)', 'Thời gian thực hiện HĐ', 'Thời gian thực hiện gói thầu', 'Căn cứ NĐ 349', 'Ghi chú', 'Quy trình áp dụng', 'Cập nhật lúc'];
     pkgSheet.appendRow(headers);
-    formatSheetHeader(pkgSheet, headers.length);
+    formatSheetHeader_(pkgSheet, headers.length);
   }
 
   let hLower = headers.map(h => String(h).trim().toLowerCase());
@@ -889,7 +909,7 @@ function saveOrAppendPackageRow(pkgSheet, pkgData, timeStr) {
     else if (col === 'tên ngắn') rowValues[c] = pkgData.shortName || '';
     else if (col === 'phân loại') rowValues[c] = pkgData.packageType || 'Tư vấn';
     else if (col === 'hình thức lcnt') rowValues[c] = pkgData.methodCode || 'CDT-RG';
-    else if (col === 'dự toán (vnđ)') rowValues[c] = cleanNumberServer(pkgData.budget) || 0;
+    else if (col === 'dự toán (vnđ)') rowValues[c] = cleanNumberServer_(pkgData.budget) || 0;
     else if (col === 'thời gian thực hiện hđ' || col === 'thời gian thực hiện') rowValues[c] = pkgData.duration || '';
     else if (col === 'thời gian thực hiện gói thầu' || col === 'thời gian tổ chức lcnt') rowValues[c] = pkgData.biddingDuration || '';
     else if (col === 'căn cứ nđ 349' || col === 'căn cứ pháp lý') rowValues[c] = pkgData.legalBase || pkgData.nd349Check || '';
@@ -908,7 +928,9 @@ function saveOrAppendPackageRow(pkgSheet, pkgData, timeStr) {
 /**
  * Cập nhật thông tin gói thầu và danh sách checklist (nếu đổi hình thức áp dụng)
  */
-function savePackageWithChecklist(pkgData, newChecklist, currentUser) {
+function savePackageWithChecklist(token, pkgData, newChecklist, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!pkgData || !pkgData.packageCode) {
       return { success: false, message: 'Thiếu thông tin mã gói thầu' };
@@ -921,11 +943,11 @@ function savePackageWithChecklist(pkgData, newChecklist, currentUser) {
     if (ss) {
       let pkgSheet = ss.getSheetByName(PROJECT_SHEETS.PACKAGES);
       if (!pkgSheet) {
-        setupProjectDatabaseSheets(false);
+        setupProjectDatabaseSheets_(false);
         pkgSheet = ss.getSheetByName(PROJECT_SHEETS.PACKAGES);
       }
       if (pkgSheet) {
-        saveOrAppendPackageRow(pkgSheet, pkgData, timeStr);
+        saveOrAppendPackageRow_(pkgSheet, pkgData, timeStr);
       }
     }
 
@@ -981,7 +1003,7 @@ function savePackageWithChecklist(pkgData, newChecklist, currentUser) {
 
     // 3. Cập nhật Cache
     try {
-      let cached = getAppCacheChunked('PROJECTS_DATA');
+      let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached) {
         if (cached.packages) {
           const idx = cached.packages.findIndex(p => p.packageCode === pkgData.packageCode);
@@ -993,12 +1015,12 @@ function savePackageWithChecklist(pkgData, newChecklist, currentUser) {
           cached.checklist = cached.checklist.filter(c => c.packageCode !== pkgData.packageCode).concat(newChecklist);
         }
         putAppCacheChunked('PROJECTS_DATA', cached);
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {}
 
     // 4. Ghi log
-    logProjectHistory('PACKAGE', pkgData.packageCode, 'CẬP NHẬT GÓI THẦU', 
+    logProjectHistory_('PACKAGE', pkgData.packageCode, 'CẬP NHẬT GÓI THẦU', 
       'Tên: ' + (pkgData.shortName || pkgData.packageName) + ' | Hình thức: ' + pkgData.methodCode + 
       (newChecklist ? ' (Đã tạo lại ' + newChecklist.length + ' bước checklist)' : ''), 
       currentUser
@@ -1017,7 +1039,9 @@ function savePackageWithChecklist(pkgData, newChecklist, currentUser) {
 /**
  * Cập nhật hàng loạt ngày và trạng thái của các bước checklist (Auto-fill dates)
  */
-function batchUpdateChecklistDates(updates, currentUser) {
+function batchUpdateChecklistDates(token, updates, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!updates || !Array.isArray(updates) || updates.length === 0) return { success: true };
 
@@ -1053,7 +1077,7 @@ function batchUpdateChecklistDates(updates, currentUser) {
 
     // Cập nhật Cache
     try {
-      let cached = getAppCacheChunked('PROJECTS_DATA');
+      let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached && cached.checklist) {
         const map = {};
         updates.forEach(u => map[u.id] = u);
@@ -1064,7 +1088,7 @@ function batchUpdateChecklistDates(updates, currentUser) {
           }
         });
         putAppCacheChunked('PROJECTS_DATA', cached);
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {}
 
@@ -1079,13 +1103,15 @@ function batchUpdateChecklistDates(updates, currentUser) {
 /**
  * Thêm gói thầu mới kèm checklist khởi tạo từ mẫu quy trình
  */
-function addPackageWithTemplate(pkgData, templateWfCode, currentUser) {
+function addPackageWithTemplate(token, pkgData, templateWfCode, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!pkgData || !pkgData.packageCode || !pkgData.projectCode) {
       return { success: false, message: 'Thiếu thông tin gói thầu hoặc dự án' };
     }
 
-    pkgData.budget = cleanNumberServer(pkgData.budget);
+    pkgData.budget = cleanNumberServer_(pkgData.budget);
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const timeStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
 
@@ -1093,11 +1119,11 @@ function addPackageWithTemplate(pkgData, templateWfCode, currentUser) {
     if (ss) {
       let pkgSheet = ss.getSheetByName(PROJECT_SHEETS.PACKAGES);
       if (!pkgSheet) {
-        setupProjectDatabaseSheets(false);
+        setupProjectDatabaseSheets_(false);
         pkgSheet = ss.getSheetByName(PROJECT_SHEETS.PACKAGES);
       }
       if (pkgSheet) {
-        saveOrAppendPackageRow(pkgSheet, pkgData, timeStr);
+        saveOrAppendPackageRow_(pkgSheet, pkgData, timeStr);
       }
     }
 
@@ -1174,10 +1200,10 @@ function addPackageWithTemplate(pkgData, templateWfCode, currentUser) {
     }
 
     // 3. Xóa cache để làm tươi dữ liệu
-    clearAppCache('PROJECTS_DATA');
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('PROJECTS_DATA');
+    clearAppCache_('ALL_APP_DATA');
 
-    logProjectHistory('PACKAGE', pkgData.packageCode, 'THÊM GÓI THẦU MỚI', pkgData.packageName + ' (' + newChecklistSteps.length + ' bước)', currentUser);
+    logProjectHistory_('PACKAGE', pkgData.packageCode, 'THÊM GÓI THẦU MỚI', pkgData.packageName + ' (' + newChecklistSteps.length + ' bước)', currentUser);
 
     return {
       success: true,
@@ -1194,7 +1220,9 @@ function addPackageWithTemplate(pkgData, templateWfCode, currentUser) {
 /**
  * Sao chép 1 gói thầu và toàn bộ checklist sang một dự án khác
  */
-function copyPackageToProject(sourcePkgCode, targetProjectCode, newPkgCode, newPkgName, newBudget, newDuration, newBiddingDuration, resetStatus, currentUser) {
+function copyPackageToProject(token, sourcePkgCode, targetProjectCode, newPkgCode, newPkgName, newBudget, newDuration, newBiddingDuration, resetStatus, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!sourcePkgCode || !targetProjectCode || !newPkgCode) {
       return { success: false, message: 'Thiếu thông tin sao chép gói thầu' };
@@ -1202,14 +1230,14 @@ function copyPackageToProject(sourcePkgCode, targetProjectCode, newPkgCode, newP
 
     // Tương thích ngược nếu tham số thứ 7 là boolean resetStatus
     if (typeof newBiddingDuration === 'boolean') {
-      currentUser = resetStatus;
+      _clientUser = resetStatus;
       resetStatus = newBiddingDuration;
       newBiddingDuration = '';
     }
 
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const timeStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
-    const budgetVal = cleanNumberServer(newBudget);
+    const budgetVal = cleanNumberServer_(newBudget);
 
     // 1. Tìm thông tin gói thầu nguồn
     let sourcePkg = null;
@@ -1233,7 +1261,7 @@ function copyPackageToProject(sourcePkgCode, targetProjectCode, newPkgCode, newP
                 shortName: rows[i][headers.indexOf('tên ngắn')] || '',
                 packageType: rows[i][headers.indexOf('phân loại')] || 'Tư vấn',
                 methodCode: rows[i][headers.indexOf('hình thức lcnt')] || 'CDT-RG',
-                budget: cleanNumberServer(rows[i][headers.indexOf('dự toán (vnđ)')]),
+                budget: cleanNumberServer_(rows[i][headers.indexOf('dự toán (vnđ)')]),
                 duration: durIdx >= 0 ? rows[i][durIdx] : '',
                 biddingDuration: bidDurIdx >= 0 ? rows[i][bidDurIdx] : '',
                 nd349Check: rows[i][headers.indexOf('căn cứ nđ 349')] || '',
@@ -1275,7 +1303,7 @@ function copyPackageToProject(sourcePkgCode, targetProjectCode, newPkgCode, newP
     if (ss) {
       let pkgSheet = ss.getSheetByName(PROJECT_SHEETS.PACKAGES);
       if (pkgSheet) {
-        saveOrAppendPackageRow(pkgSheet, newPkgObj, timeStr);
+        saveOrAppendPackageRow_(pkgSheet, newPkgObj, timeStr);
       }
     }
 
@@ -1381,10 +1409,10 @@ function copyPackageToProject(sourcePkgCode, targetProjectCode, newPkgCode, newP
     }
 
     // 3. Xóa cache
-    clearAppCache('PROJECTS_DATA');
-    clearAppCache('ALL_APP_DATA');
+    clearAppCache_('PROJECTS_DATA');
+    clearAppCache_('ALL_APP_DATA');
 
-    logProjectHistory('PACKAGE', newPkgCode, 'SAO CHÉP GÓI THẦU', 'Sao chép từ ' + sourcePkgCode + ' sang ' + targetProjectCode + ' (' + clonedChecklist.length + ' bước)', currentUser);
+    logProjectHistory_('PACKAGE', newPkgCode, 'SAO CHÉP GÓI THẦU', 'Sao chép từ ' + sourcePkgCode + ' sang ' + targetProjectCode + ' (' + clonedChecklist.length + ' bước)', currentUser);
 
     return {
       success: true,
@@ -1405,7 +1433,9 @@ function copyPackageToProject(sourcePkgCode, targetProjectCode, newPkgCode, newP
  * @param {Array<string>} orderedStepIds - Mảng ID các bước theo thứ tự mới
  * @param {Object} currentUser - Thông tin người thực hiện
  */
-function reorderPackageChecklist(projectCode, packageCode, orderedStepIds, currentUser) {
+function reorderPackageChecklist(token, projectCode, packageCode, orderedStepIds, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'projects', 'Dự án CNTT');
   try {
     if (!orderedStepIds || !Array.isArray(orderedStepIds) || orderedStepIds.length === 0) {
       return { success: false, message: 'Danh sách thứ tự rỗng' };
@@ -1414,7 +1444,7 @@ function reorderPackageChecklist(projectCode, packageCode, orderedStepIds, curre
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let s = ss.getSheetByName(PROJECT_SHEETS.CHECKLIST) || ss.getSheetByName('CHECKLIST');
     if (!s) {
-      setupProjectDatabaseSheets(false);
+      setupProjectDatabaseSheets_(false);
       s = ss.getSheetByName(PROJECT_SHEETS.CHECKLIST);
     }
 
@@ -1464,7 +1494,7 @@ function reorderPackageChecklist(projectCode, packageCode, orderedStepIds, curre
 
     // Cập nhật Cache
     try {
-      let cached = getAppCacheChunked('PROJECTS_DATA');
+      let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached && cached.checklist) {
         const idMap = {};
         cached.checklist.forEach(c => { idMap[c.id] = c; });
@@ -1495,13 +1525,13 @@ function reorderPackageChecklist(projectCode, packageCode, orderedStepIds, curre
         }
 
         cached.checklist = newCachedChecklist;
-        setAppCacheChunked('PROJECTS_DATA', cached, 1800);
+        setAppCacheChunked_('PROJECTS_DATA', cached, 1800);
       }
     } catch(e) {
-      clearAppCache('ALL_APP_DATA');
+      clearAppCache_('ALL_APP_DATA');
     }
 
-    logProjectHistory('CHECKLIST', packageCode, 'DOI THU TU CONG VIEC', 'Đổi thứ tự ' + orderedStepIds.length + ' công việc trong gói ' + (packageCode || 'Chung'), currentUser);
+    logProjectHistory_('CHECKLIST', packageCode, 'DOI THU TU CONG VIEC', 'Đổi thứ tự ' + orderedStepIds.length + ' công việc trong gói ' + (packageCode || 'Chung'), currentUser);
 
     return { success: true, message: 'Đã lưu thứ tự công việc mới' };
   } catch (err) {
@@ -1512,7 +1542,7 @@ function reorderPackageChecklist(projectCode, packageCode, orderedStepIds, curre
 /**
  * Di chuyển một dòng công việc về ngay sau một dòng khác trên Sheet
  */
-function repositionStepInSheet(chkSheet, stepId, afterStepId) {
+function repositionStepInSheet_(chkSheet, stepId, afterStepId) {
   try {
     if (!chkSheet || chkSheet.getLastRow() <= 1) return;
     const data = chkSheet.getDataRange().getValues();
@@ -1534,10 +1564,10 @@ function repositionStepInSheet(chkSheet, stepId, afterStepId) {
       const targetInsertRow = (stepRowIdx < afterRowIdx) ? afterRowIdx : afterRowIdx + 1;
       chkSheet.insertRowAfter(targetInsertRow - 1);
       chkSheet.getRange(targetInsertRow, 1, 1, rowVals[0].length).setValues(rowVals);
-      clearAppCache('PROJECTS_DATA');
+      clearAppCache_('PROJECTS_DATA');
     }
   } catch(e) {
-    Logger.log('repositionStepInSheet error: ' + e);
+    Logger.log('repositionStepInSheet_ error: ' + e);
   }
 }
 

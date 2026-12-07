@@ -2,111 +2,106 @@
 window.AppTasksModule = {
 login() {
                     this.loginError = '';
-                    const u = (this.loginForm.username || '').trim().toLowerCase();
+                    const u = (this.loginForm.username || '').trim();
                     const p = String(this.loginForm.password !== undefined && this.loginForm.password !== null ? this.loginForm.password : '').trim();
-                    
                     if (!u || !p) {
                         this.loginError = 'Vui lòng nhập đầy đủ tên đăng nhập và mật khẩu!';
                         return;
                     }
-
-                    // So sánh an toàn: không phân biệt hoa thường tên đăng nhập, hỗ trợ password dạng number và trim khoảng trắng thừa
-                    const found = this.config.staff.find(s => {
-                        const sUser = String(s.username || '').trim().toLowerCase();
-                        const sPass = String(s.password !== undefined && s.password !== null ? s.password : '').trim();
-                        return sUser === u && sPass === p;
-                    });
-
-                    if (found) {
-                        if (found.status === 'Inactive') {
-                            this.loginError = 'Tài khoản của bạn hiện đang bị tạm khóa (Inactive). Vui lòng liên hệ Quản trị viên!';
-                            return;
-                        }
-                        this.currentUserId = found.id;
-                        this.isLoggedIn = true;
-                        this.loginError = '';
-                        this._initialTabResolved = true;
-                        sessionStorage.setItem('WK_LOGGED_USER_ID', String(found.id));
-                        this.loadColPreferences();
-                        this.applySavedTheme();
-                        this.expandAllTasks();
-                        if ((this.isDirectorate() || this.isChiefOfOffice()) && this.hasMenuAccess('dashboard')) {
-                            this.mainTab = 'dashboard';
-                            if (typeof this.scheduleDashboardChartsRender === 'function') this.scheduleDashboardChartsRender();
-                        } else {
-                            this.validateAndFixMainTabAccess();
-                        }
-                        
-                        if (this.loginForm.remember) {
-                            localStorage.setItem('WK_REMEMBER_USER_ID', String(found.id));
-                            localStorage.setItem('WK_SAVED_AUTH', JSON.stringify({
-                                username: this.loginForm.username.trim(),
-                                password: this.loginForm.password.trim(),
-                                remember: true
-                            }));
-                        } else {
-                            localStorage.removeItem('WK_REMEMBER_USER_ID');
-                            localStorage.removeItem('WK_SAVED_AUTH');
-                        }
-                    } else {
-                        this.loginError = 'Tên đăng nhập hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.';
+                    if (typeof google === 'undefined' || !google.script || !google.script.run) {
+                        this.loginError = 'Không kết nối được máy chủ. Vui lòng mở ứng dụng từ đường dẫn chính thức!';
+                        return;
                     }
+                    if (this.loginBusy) return;
+                    const self = this;
+                    const remember = !!this.loginForm.remember;
+                    self.loginBusy = true;
+                    google.script.run
+                        .withSuccessHandler(function(res) {
+                            self.loginBusy = false;
+                            if (!res || !res.success) {
+                                self.loginError = (res && res.message) || 'Tên đăng nhập hoặc mật khẩu không chính xác! Vui lòng kiểm tra lại.';
+                                return;
+                            }
+                            if (window.CedSession) window.CedSession.set(res.token, remember);
+                            self.loginForm.password = '';
+                            self.loginError = '';
+                            self.applySessionUser(res.user);
+                            self._initialTabResolved = false;
+                            self.afterLoginLoad();
+                            if (res.mustChangePassword) {
+                                self.forcePasswordChange = true;
+                                self.passwordForm = { oldPass: '', newPass: '', confirmPass: '', error: '' };
+                                self.showChangePasswordModal = true;
+                            }
+                        })
+                        .withFailureHandler(function(err) {
+                            self.loginBusy = false;
+                            self.loginError = 'Lỗi kết nối máy chủ: ' + ((err && err.message) || err);
+                        })
+                        .login(u, p, remember);
                 },
 
                 logout() {
-                    this.isLoggedIn = false;
-                    sessionStorage.removeItem('WK_LOGGED_USER_ID');
-                    localStorage.removeItem('WK_REMEMBER_USER_ID');
-                    
-                    // Giữ lại thông tin điền sẵn nếu đã bật ghi nhớ để tiện đăng nhập lại
-                    const savedAuthStr = localStorage.getItem('WK_SAVED_AUTH');
-                    if (savedAuthStr) {
-                        try {
-                            const saved = JSON.parse(savedAuthStr);
-                            if (saved && saved.remember) {
-                                this.loginForm.username = saved.username || '';
-                                this.loginForm.password = saved.password || '';
-                                this.loginForm.remember = true;
-                            }
-                        } catch(e) {}
+                    const self = this;
+                    if (typeof google !== 'undefined' && google.script && google.script.run) {
+                        google.script.run.withSuccessHandler(function() {}).withFailureHandler(function() {}).logout();
                     }
+                    if (window.CedSession) window.CedSession.clear();
+                    self.clearSessionData();
+                    self.loginError = '';
                 },
 
                 openChangePasswordModal() {
-                    this.passwordForm = { newPass: '', confirmPass: '', error: '' };
+                    this.passwordForm = { oldPass: '', newPass: '', confirmPass: '', error: '' };
                     this.showChangePasswordModal = true;
                 },
 
+                closeChangePasswordModal() {
+                    if (this.forcePasswordChange) return;
+                    this.showChangePasswordModal = false;
+                },
+
                 submitChangePassword() {
-                    if (!this.passwordForm.newPass || this.passwordForm.newPass.trim().length < 3) {
-                        this.passwordForm.error = 'Mật khẩu phải có tối thiểu 3 ký tự!';
+                    const oldP = String(this.passwordForm.oldPass || '').trim();
+                    const newP = String(this.passwordForm.newPass || '').trim();
+                    if (!oldP) {
+                        this.passwordForm.error = 'Vui lòng nhập mật khẩu hiện tại!';
                         return;
                     }
-                    if (this.passwordForm.newPass !== this.passwordForm.confirmPass) {
+                    if (newP.length < 6) {
+                        this.passwordForm.error = 'Mật khẩu mới phải có tối thiểu 6 ký tự!';
+                        return;
+                    }
+                    if (newP !== String(this.passwordForm.confirmPass || '').trim()) {
                         this.passwordForm.error = 'Mật khẩu xác nhận không trùng!';
+                        return;
+                    }
+                    if (newP === oldP) {
+                        this.passwordForm.error = 'Mật khẩu mới phải khác mật khẩu hiện tại!';
                         return;
                     }
 
                     const self = this;
-                    const newP = this.passwordForm.newPass.trim();
                     if (typeof google !== 'undefined' && google.script && google.script.run) {
                         self.isLoading = true;
                         google.script.run
                             .withSuccessHandler(function(res) {
                                 self.isLoading = false;
                                 if (res && res.success) {
-                                    self.currentUser.password = newP;
+                                    self.forcePasswordChange = false;
                                     self.showChangePasswordModal = false;
+                                    self.passwordForm = { oldPass: '', newPass: '', confirmPass: '', error: '' };
                                     alert('Đổi mật khẩu thành công!');
                                 } else {
-                                    self.passwordForm.error = res.message || 'Lỗi đổi mật khẩu';
+                                    self.passwordForm.error = (res && res.message) || 'Lỗi đổi mật khẩu';
                                 }
                             })
-                            .changePasswordInSheet(self.currentUserId, newP);
-                    } else {
-                        self.currentUser.password = newP;
-                        self.showChangePasswordModal = false;
-                        alert('Đổi mật khẩu thành công!');
+                            .withFailureHandler(function(err) {
+                                self.isLoading = false;
+                                self.passwordForm.error = 'Lỗi kết nối máy chủ: ' + ((err && err.message) || err);
+                            })
+                            .changePassword(oldP, newP);
                     }
                 },
 
@@ -3198,10 +3193,10 @@ Bấm Hủy để không xóa.`)) return;
                         role: 'Chuyên viên',
                         dept: (this.config.departments.find(d => String(d.name || d).toLowerCase() !== 'ban giám đốc')?.name || this.config.departments[0]?.name || 'Phòng Cơ sở dữ liệu & Chuyển đổi số'),
                         username: '',
-                        password: '123',
+                        password: '',
                         status: 'Active',
                         email: '',
-                        allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'],
+                        allowedMenus: ['work', 'personal', 'stats', 'enrollment'],
                         managedDepts: [],
                         viewAllCenter: false
                     };
@@ -3217,7 +3212,7 @@ Bấm Hủy để không xóa.`)) return;
                         role: staff.role,
                         dept: staff.dept,
                         username: staff.username,
-                        password: staff.password,
+                        password: '',
                         status: staff.status || 'Active',
                         email: staff.email || '',
                         allowedMenus: staff.allowedMenus ? [...staff.allowedMenus] : (isCoreCenter ? ['dashboard', 'work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] : ['work', 'personal', 'stats', 'contracts', 'enrollment']),
@@ -3288,12 +3283,12 @@ Bấm Hủy để không xóa.`)) return;
                             role: this.staffEditForm.role,
                             dept: this.staffEditForm.dept,
                             username: this.staffEditForm.username.trim(),
-                            password: this.staffEditForm.password.trim(),
+                            password: String(this.staffEditForm.password || '').trim(),
                             status: this.staffEditForm.status || 'Active',
                             email: this.staffEditForm.email.trim(),
                             theme: 'indigo',
                             readNotifs: [],
-                            allowedMenus: this.staffEditForm.allowedMenus || ['work', 'personal', 'stats', 'contracts', 'enrollment'],
+                            allowedMenus: this.staffEditForm.allowedMenus || ['work', 'personal', 'stats', 'enrollment'],
                             managedDepts: finalManagedDepts,
                             viewAllCenter: finalViewAll
                         });

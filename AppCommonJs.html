@@ -4,7 +4,10 @@ isLoggedIn: false,
                 isLoading: false,
                 loginForm: { username: '', password: '', remember: true },
                 loginError: '',
-                currentUserId: 1,
+                loginBusy: false,
+                currentUserId: '',
+                sessionUser: null,
+                forcePasswordChange: false,
                 boxAutoScrollEnabled: true,
 
                 // Định vị và highlight nhiệm vụ vừa chỉnh sửa
@@ -102,16 +105,7 @@ isLoggedIn: false,
                     contractPartners: ['Tập đoàn FPT', 'Tập đoàn Viettel', 'Tập đoàn VNPT', 'Công ty MISA', 'Trường Đại học Bách Khoa'],
                     contractForms: ['Trọn gói', 'Dịch vụ thuê', 'Theo thời gian'],
                     contractTypes: ['Xây dựng phần mềm', 'Tư vấn kỹ thuật số', 'Nâng cấp CSDL', 'Bảo trì hệ thống'],
-                    staff: [
-                        { id: '1', name: 'Quản Trị Viên', role: 'Admin', dept: 'Ban Quản Trị', username: 'admin', password: 'admin@123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'admin@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '2', name: 'Nguyễn Đức Việt', role: 'Trưởng phòng', dept: 'Phòng Tư vấn & Chuyển giao công nghệ', username: 'vietnd', password: 'admin@123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'vietnd@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '3', name: 'Lê Phương Thảo', role: 'Chuyên viên', dept: 'Phòng Kế hoạch - Tài chính', username: 'lepth', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'lepth@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '4', name: 'Nguyễn Mai Trang', role: 'Chuyên viên', dept: 'Phòng Kế hoạch - Tài chính', username: 'trangnm', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'trangnm@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '5', name: 'Nguyễn Anh Kinh', role: 'Chuyên viên', dept: 'Phòng Tư vấn & Chuyển giao công nghệ', username: 'kinhna', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'kinhna@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '6', name: 'Nguyễn Hoàng My', role: 'Chuyên viên', dept: 'Phòng Cơ sở dữ liệu & Chuyển đổi số', username: 'mynh', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'mynh@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '7', name: 'Nguyễn Thị Hướng', role: 'Chuyên viên', dept: 'Phòng Hành chính', username: 'huongnt', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'huongnt@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] },
-                        { id: '8', name: 'Nguyễn Quốc Tuấn', role: 'Chuyên viên', dept: 'Phòng Cơ sở dữ liệu & Chuyển đổi số', username: 'tuannq', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'tuannq@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'] }
-                    ]
+                    staff: []
                 },
 
                 workTasks: [],
@@ -231,7 +225,7 @@ isLoggedIn: false,
 
                 configSubTab: 'staff',
                 showStaffEditModal: false,
-                staffEditForm: { isEdit: false, id: '', name: '', role: 'Chuyên viên', dept: '', username: '', password: '123', status: 'Active', email: '', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'], managedDepts: [], viewAllCenter: false },
+                staffEditForm: { isEdit: false, id: '', name: '', role: 'Chuyên viên', dept: '', username: '', password: '', status: 'Active', email: '', allowedMenus: ['work', 'personal', 'stats', 'enrollment'], managedDepts: [], viewAllCenter: false },
                 newDeptName: '',
                 newRoleName: '',
                 newWorkTypeName: '',
@@ -250,7 +244,7 @@ isLoggedIn: false,
                 systemActionLogs: [],
                 showConfigModal: false,
                 showChangePasswordModal: false,
-                passwordForm: { newPass: '', confirmPass: '', error: '' },
+                passwordForm: { oldPass: '', newPass: '', confirmPass: '', error: '' },
 
                 formatExportNumber(val) {
                     if (val === null || val === undefined || val === '') return '';
@@ -384,7 +378,59 @@ isLoggedIn: false,
                 },
 
                 get currentUser() {
-                    return this.config.staff.find(s => String(s.id) === String(this.currentUserId)) || this.config.staff[0];
+                    if (!this.isLoggedIn || !this.currentUserId) return this._guestUser;
+                    return this.config.staff.find(s => String(s.id) === String(this.currentUserId)) || this.sessionUser || this._guestUser;
+                },
+
+                _guestUser: { id: '', name: '', role: '', dept: '', username: '', status: 'Active', theme: 'indigo', readNotifs: [], email: '', allowedMenus: [], managedDepts: [], viewAllCenter: false },
+
+                // Áp dụng phiên đăng nhập đã được máy chủ xác nhận
+                applySessionUser(user) {
+                    if (!user) return;
+                    this.sessionUser = user;
+                    this.currentUserId = String(user.id);
+                    const idx = (this.config.staff || []).findIndex(s => String(s.id) === String(user.id));
+                    if (idx === -1) this.config.staff.push(user);
+                    this.isLoggedIn = true;
+                },
+
+                // Xóa dữ liệu đang giữ trên trình duyệt khi đăng xuất / hết phiên
+                clearSessionData() {
+                    this.isLoggedIn = false;
+                    this.sessionUser = null;
+                    this.currentUserId = '';
+                    this.forcePasswordChange = false;
+                    this.showChangePasswordModal = false;
+                    this._initialTabResolved = false;
+                    this.workTasks = [];
+                    this.contractsList = [];
+                    this.invoicesList = [];
+                    this.systemActionLogs = [];
+                    this.tsContracts = [];
+                    this.tsWishes = [];
+                    this.config.staff = [];
+                    this.loginForm.password = '';
+                },
+
+                handleSessionExpired() {
+                    if (window.CedSession) window.CedSession.clear();
+                    const wasLoggedIn = this.isLoggedIn;
+                    this.clearSessionData();
+                    this.isLoading = false;
+                    if (wasLoggedIn) this.loginError = 'Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại!';
+                },
+
+                // Sau khi đăng nhập / khôi phục phiên: tải dữ liệu và mở tab phù hợp
+                afterLoginLoad() {
+                    this.loadColPreferences();
+                    this.applySavedTheme();
+                    this.applyDarkMode();
+                    this.loadDataFromSheets(() => {
+                        setTimeout(() => this.updateTopScrollWidths(), 150);
+                    });
+                    if (typeof this.initProjectsModule === 'function') {
+                        this.initProjectsModule();
+                    }
                 },
 
                 get operationalStaff() {
@@ -818,44 +864,29 @@ isLoggedIn: false,
                 },
 
                 initApp() {
-                    // 1. Kiểm tra thông tin lưu mật khẩu & tự động đăng nhập từ localStorage
-                    let autoLogged = false;
-                    const savedAuthStr = localStorage.getItem('WK_SAVED_AUTH');
-                    if (savedAuthStr) {
-                        try {
-                            const saved = JSON.parse(savedAuthStr);
-                            if (saved && saved.username) {
-                                this.loginForm.username = saved.username;
-                                this.loginForm.password = saved.password || '';
-                                this.loginForm.remember = !!saved.remember;
-                                if (saved.remember && saved.password) {
-                                    const u = String(saved.username).trim().toLowerCase();
-                                    const p = String(saved.password).trim();
-                                    const found = this.config.staff.find(s => 
-                                        String(s.username || '').trim().toLowerCase() === u && 
-                                        String(s.password !== undefined && s.password !== null ? s.password : '').trim() === p &&
-                                        s.status !== 'Inactive'
-                                    );
-                                    if (found) {
-                                        this.currentUserId = found.id;
-                                        this.isLoggedIn = true;
-                                        autoLogged = true;
-                                        sessionStorage.setItem('WK_LOGGED_USER_ID', String(found.id));
-                                    }
-                                }
-                            }
-                        } catch(e) {}
+                    // 1. Khôi phục phiên đăng nhập đã lưu (chỉ lưu mã phiên, không lưu mật khẩu)
+                    const self = this;
+                    if (window.CedSession) {
+                        window.CedSession.onExpired = function() { self.handleSessionExpired(); };
                     }
-
-                    if (!autoLogged) {
-                        const loggedId = sessionStorage.getItem('WK_LOGGED_USER_ID') || localStorage.getItem('WK_REMEMBER_USER_ID');
-                        if (loggedId) {
-                            const exists = this.config.staff.some(s => String(s.id) === String(loggedId));
-                            if (exists) {
-                                this.currentUserId = loggedId;
-                                this.isLoggedIn = true;
-                            }
-                        }
+                    const savedToken = window.CedSession ? window.CedSession.get() : '';
+                    if (savedToken && typeof google !== 'undefined' && google.script && google.script.run) {
+                        self.isLoading = true;
+                        google.script.run
+                            .withSuccessHandler(function(res) {
+                                self.isLoading = false;
+                                if (res && res.success && res.user) {
+                                    self.applySessionUser(res.user);
+                                    self.afterLoginLoad();
+                                } else {
+                                    self.handleSessionExpired();
+                                }
+                            })
+                            .withFailureHandler(function() {
+                                self.isLoading = false;
+                                if (window.CedSession) window.CedSession.clear();
+                            })
+                            .resumeSession();
                     }
 
                     this.loadColPreferences();
@@ -863,12 +894,6 @@ isLoggedIn: false,
                     this.applyDarkMode();
                     if (typeof window !== 'undefined') {
                         window.addEventListener('resize', () => this.updateTopScrollWidths());
-                    }
-                    this.loadDataFromSheets(() => {
-                        setTimeout(() => this.updateTopScrollWidths(), 150);
-                    });
-                    if (typeof this.initProjectsModule === 'function') {
-                        this.initProjectsModule();
                     }
                     if (typeof this.initTsDataAutoSync === 'function') {
                         this.initTsDataAutoSync();
@@ -987,6 +1012,10 @@ isLoggedIn: false,
 
                 loadDataFromSheets(callback) {
                     const self = this;
+                    if (!self.isLoggedIn) {
+                        if (typeof callback === 'function') callback();
+                        return;
+                    }
                     if (typeof google !== 'undefined' && google.script && google.script.run) {
                         self.isLoading = true;
                         google.script.run
@@ -1024,31 +1053,9 @@ isLoggedIn: false,
                                         });
                                     }
 
-                                    // Nếu chưa đăng nhập nhưng có lưu tài khoản trong thiết bị, tự động đăng nhập khi data mới về
-                                    if (!self.isLoggedIn) {
-                                        const savedAuthStr = localStorage.getItem('WK_SAVED_AUTH');
-                                        if (savedAuthStr) {
-                                            try {
-                                                const saved = JSON.parse(savedAuthStr);
-                                                if (saved && saved.remember && saved.username && saved.password) {
-                                                    const u = String(saved.username).trim().toLowerCase();
-                                                    const p = String(saved.password).trim();
-                                                    const found = self.config.staff.find(s => 
-                                                        String(s.username || '').trim().toLowerCase() === u && 
-                                                        String(s.password !== undefined && s.password !== null ? s.password : '').trim() === p &&
-                                                        s.status !== 'Inactive'
-                                                    );
-                                                    if (found) {
-                                                        self.currentUserId = found.id;
-                                                        self.isLoggedIn = true;
-                                                        sessionStorage.setItem('WK_LOGGED_USER_ID', String(found.id));
-                                                        self.loadColPreferences();
-                                                        self.applySavedTheme();
-                                                    }
-                                                }
-                                            } catch(e) {}
-                                        }
-                                    }
+                                    if (res.currentUser) self.sessionUser = res.currentUser;
+                                    self.systemActionLogs = Array.isArray(res.systemActionLogs) ? res.systemActionLogs : [];
+                                    if (res.projectsData) self.applyFetchedData({ projectsData: res.projectsData });
 
                                     // Tự mở Dashboard Điều hành cho BGĐ / Chánh Văn phòng khi mới nạp lần đầu
                                     if (self.isLoggedIn && !self._initialTabResolved) {
@@ -1087,29 +1094,8 @@ isLoggedIn: false,
 
                 // ==================== TỐI ƯU BỘ ĐỆM CLIENT (STALE-WHILE-REVALIDATE) ====================
                 init() {
-                    // 1. Tải tức thì từ LocalStorage (<0.2 giây)
-                    try {
-                        const cached = localStorage.getItem('CED_APP_CACHE_V2');
-                        if (cached) {
-                            const data = JSON.parse(cached);
-                            this.applyFetchedData(data);
-                            this.isLoading = false;
-                        }
-                    } catch(e) {
-                        console.warn('Local cache read error:', e);
-                    }
-
-                    // 2. Tự động kiểm tra phiên đăng nhập đã lưu
-                    try {
-                        const savedUser = localStorage.getItem('CED_CURRENT_USER');
-                        if (savedUser) {
-                            this.currentUser = JSON.parse(savedUser);
-                            this.isLoggedIn = true;
-                        }
-                    } catch(e) {}
-
-                    // 3. Tải dữ liệu tươi mới từ Server chạy ngầm
-                    this.fetchDataFromServer();
+                    // Dữ liệu chỉ được tải sau khi máy chủ xác nhận phiên đăng nhập (xem initApp / afterLoginLoad).
+                    // Không lưu bộ đệm dữ liệu hay thông tin tài khoản trên trình duyệt.
                 },
 
                 applyFetchedData(data) {
@@ -1148,31 +1134,7 @@ isLoggedIn: false,
                 },
 
                 fetchDataFromServer() {
-                    const self = this;
-                    if (typeof google !== 'undefined' && google.script && google.script.run) {
-                        google.script.run
-                            .withSuccessHandler(function(res) {
-                                self.isLoading = false;
-                                if (res) {
-                                    self.applyFetchedData(res);
-                                    try {
-                                        localStorage.setItem('CED_APP_CACHE_V2', JSON.stringify(res));
-                                    } catch(e) {}
-                                }
-                            })
-                            .withFailureHandler(function(err) {
-                                self.isLoading = false;
-                                console.error('Fetch error:', err);
-                            })
-                            .fetchAllAppData();
-                    } else if (typeof TS_SEED_DATA !== 'undefined') {
-                        self.isLoading = false;
-                        self.tsContracts = TS_SEED_DATA.contractProgress || [];
-                        self.tsWishes = TS_SEED_DATA.rawWishes || [];
-                        if (typeof self.initTsDataAutoSync === 'function') {
-                            self.initTsDataAutoSync();
-                        }
-                    }
+                    this.loadDataFromSheets();
                 },
 };
 </script>

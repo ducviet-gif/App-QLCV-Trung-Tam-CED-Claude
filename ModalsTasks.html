@@ -507,15 +507,19 @@
 
     <!-- ======================= MODAL ĐỔI MẬT KHẨU TÀI KHOẢN CÁ NHÂN ======================= -->
     <div x-show="showChangePasswordModal" x-cloak class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
-        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border border-slate-200" @click.away="showChangePasswordModal = false">
+        <div class="bg-white rounded-2xl shadow-2xl w-full max-w-md p-6 border border-slate-200" @click.away="closeChangePasswordModal()">
             <div class="flex justify-between items-center border-b pb-3 mb-4">
                 <h3 class="text-sm font-bold text-slate-800 flex items-center gap-2">
                     <i class="fa-solid fa-key text-indigo-600"></i>
                     <span>Đổi Mật Khẩu Tài Khoản</span>
                 </h3>
-                <button @click="showChangePasswordModal = false" class="text-slate-400 hover:text-slate-600">
+                <button x-show="!forcePasswordChange" @click="closeChangePasswordModal()" class="text-slate-400 hover:text-slate-600">
                     <i class="fa-solid fa-xmark"></i>
                 </button>
+            </div>
+            <div x-show="forcePasswordChange" class="mb-3 p-3 bg-amber-50 border border-amber-200 text-amber-800 text-xs rounded-xl flex items-start gap-2">
+                <i class="fa-solid fa-triangle-exclamation text-amber-500 mt-0.5"></i>
+                <span>Tài khoản đang dùng mật khẩu mặc định hoặc quá ngắn. Vui lòng đổi mật khẩu mới (tối thiểu 6 ký tự) trước khi tiếp tục sử dụng hệ thống.</span>
             </div>
             <form @submit.prevent="submitChangePassword()" class="space-y-3">
                 <div>
@@ -523,7 +527,11 @@
                     <input type="text" :value="currentUser.username" disabled class="w-full bg-slate-100 border border-slate-300 rounded-lg p-2 text-xs font-mono font-bold text-slate-600">
                 </div>
                 <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới</label>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu hiện tại</label>
+                    <input type="password" x-model="passwordForm.oldPass" required autocomplete="current-password" placeholder="Nhập mật khẩu đang dùng..." class="w-full border border-slate-300 rounded-lg p-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu mới (tối thiểu 6 ký tự)</label>
                     <input type="password" x-model="passwordForm.newPass" required placeholder="Nhập mật khẩu mới..." class="w-full border border-slate-300 rounded-lg p-2 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500">
                 </div>
                 <div>
@@ -532,7 +540,8 @@
                 </div>
                 <div x-show="passwordForm.error" class="text-xs text-rose-600 font-semibold" x-text="passwordForm.error"></div>
                 <div class="flex justify-end gap-2 pt-2">
-                    <button type="button" @click="showChangePasswordModal = false" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50">Hủy</button>
+                    <button type="button" x-show="!forcePasswordChange" @click="closeChangePasswordModal()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50">Hủy</button>
+                    <button type="button" x-show="forcePasswordChange" @click="logout()" class="px-3 py-1.5 border border-slate-300 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-50">Đăng xuất</button>
                     <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-bold shadow-sm">Xác Nhận Đổi</button>
                 </div>
             </form>
@@ -1588,8 +1597,9 @@
                     </div>
 
                     <div>
-                        <label class="block text-xs font-bold text-slate-700 mb-1">Mật khẩu <span class="text-rose-500">*</span></label>
-                        <input type="text" x-model="staffEditForm.password" placeholder="123" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-mono">
+                        <label class="block text-xs font-bold text-slate-700 mb-1" x-text="staffEditForm.isEdit ? 'Đặt lại mật khẩu' : 'Mật khẩu ban đầu'"></label>
+                        <input type="text" x-model="staffEditForm.password" autocomplete="off" :placeholder="staffEditForm.isEdit ? 'Để trống = giữ nguyên mật khẩu hiện tại' : 'Để trống = mật khẩu tạm 123'" class="w-full border border-slate-300 rounded-lg p-2 text-xs font-mono">
+                        <p class="text-[10px] text-slate-500 mt-1">Người dùng phải đổi mật khẩu khi đăng nhập nếu mật khẩu ngắn hơn 6 ký tự hoặc là mật khẩu mặc định.</p>
                     </div>
                 </div>
 

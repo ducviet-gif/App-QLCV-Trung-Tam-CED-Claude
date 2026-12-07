@@ -3,7 +3,7 @@
  * Hỗ trợ lưu trữ chunked cho đối tượng lớn hơn 100KB (vượt giới hạn mặc định của GAS CacheService)
  */
 
-function setAppCacheChunked(key, data, ttlSeconds) {
+function setAppCacheChunked_(key, data, ttlSeconds) {
   try {
     const cache = CacheService.getScriptCache();
     const jsonStr = typeof data === 'string' ? data : JSON.stringify(data);
@@ -21,7 +21,7 @@ function setAppCacheChunked(key, data, ttlSeconds) {
   }
 }
 
-function getAppCacheChunked(key) {
+function getAppCacheChunked_(key) {
   try {
     const cache = CacheService.getScriptCache();
     const countStr = cache.get(key + '_count');
@@ -40,7 +40,7 @@ function getAppCacheChunked(key) {
   }
 }
 
-function clearAppCache(key) {
+function clearAppCache_(key) {
   try {
     const cache = CacheService.getScriptCache();
     const countStr = cache.get(key + '_count');
@@ -57,9 +57,9 @@ function clearAppCache(key) {
   }
 }
 
-function invalidateAllAppCache() {
-  clearAppCache('ALL_APP_DATA');
-  clearAppCache('TS_ENROLLMENT_DATA');
-  clearAppCache('TASK_APP_DATA');
-  clearAppCache('PROJECTS_DATA');
+function invalidateAllAppCache_() {
+  clearAppCache_('ALL_APP_DATA');
+  clearAppCache_('TS_ENROLLMENT_DATA');
+  clearAppCache_('TASK_APP_DATA');
+  clearAppCache_('PROJECTS_DATA');
 }

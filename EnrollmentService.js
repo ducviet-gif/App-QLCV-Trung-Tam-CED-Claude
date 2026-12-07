@@ -2,10 +2,12 @@
  * EnrollmentService.js - Phục vụ toàn bộ nghiệp vụ Module Quản Lý Hợp Đồng Tuyển Sinh
  */
 
-function saveTsContractToSheet(contractData, currentUser) {
+function saveTsContractToSheet(token, contractData, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const s = getTsContractsSheet(ss);
+    const s = getTsContractsSheet_(ss);
     const data = s.getDataRange().getValues();
     let headers = data[0].map(h => String(h).trim());
     if (!headers.includes('year')) {
@@ -87,7 +89,7 @@ function saveTsContractToSheet(contractData, currentUser) {
 
     // Ghi nhật ký thao tác vào Lịch sử hệ thống
     try {
-      if (typeof logSystemAction === 'function') {
+      if (typeof logSystemAction_ === 'function') {
         const actName = rowIndex !== -1 ? ('Cập nhật tiến độ trường ' + contractData.schoolCode) : ('Thêm trường mới ' + contractData.schoolCode);
         const detParts = [];
         if (contractData.isComposite) detParts.push('ĐH Vùng (' + childCodesArr.length + ' đơn vị: ' + childCodesArr.join(', ') + ')');
@@ -97,15 +99,15 @@ function saveTsContractToSheet(contractData, currentUser) {
         if (contractData.tlHardReceived) detParts.push('Bản cứng TL: ' + contractData.tlHardReceived);
         if (contractData.bkHanded) detParts.push('Đã giao ĐHBK');
         if (contractData.hdNote) detParts.push('Ghi chú: ' + contractData.hdNote);
-        logSystemAction('Hợp đồng tuyển sinh', contractData.schoolCode, actName, detParts.join(' | ') || 'Cập nhật thông tin', currentUser);
+        logSystemAction_('Hợp đồng tuyển sinh', contractData.schoolCode, actName, detParts.join(' | ') || 'Cập nhật thông tin', currentUser);
       }
     } catch(eLog) {
-      Logger.log('Lỗi logSystemAction trong EnrollmentService: ' + eLog);
+      Logger.log('Lỗi logSystemAction_ trong EnrollmentService: ' + eLog);
     }
 
     // ĐỒNG BỘ QUAN HỆ TRƯỜNG CON TRỰC THUỘC SANG TS_SoLieuGoc (tsWishes)
     try {
-      const wSheet = getTsWishesSheet(ss);
+      const wSheet = getTsWishesSheet_(ss);
       if (wSheet && wSheet.getLastRow() > 1) {
         const wData = wSheet.getDataRange().getValues();
         const wHeaders = wData[0].map(h => String(h).trim());
@@ -144,10 +146,12 @@ function saveTsContractToSheet(contractData, currentUser) {
 /**
  * Lưu hoặc cập nhật một dòng số liệu gốc nguyện vọng
  */
-function saveTsWishToSheet(wishData, currentUser) {
+function saveTsWishToSheet(token, wishData, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const s = getTsWishesSheet(ss);
+    const s = getTsWishesSheet_(ss);
     const data = s.getDataRange().getValues();
     let headers = data[0].map(h => String(h).trim());
     if (!headers.includes('year')) {
@@ -190,10 +194,12 @@ function saveTsWishToSheet(wishData, currentUser) {
 /**
  * Cập nhật trạng thái hàng loạt hợp đồng (Bàn giao Bách Khoa, ...)
  */
-function batchUpdateTsContractsInSheet(contractsList, currentUser) {
+function batchUpdateTsContractsInSheet(token, contractsList, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const s = getTsContractsSheet(ss);
+    const s = getTsContractsSheet_(ss);
     const data = s.getDataRange().getValues();
     const headers = data[0].map(h => String(h).trim());
     const idMap = {};
@@ -226,10 +232,12 @@ function batchUpdateTsContractsInSheet(contractsList, currentUser) {
 /**
  * Xóa một trường khỏi danh mục hợp đồng tuyển sinh
  */
-function deleteTsContractFromSheet(contractId, currentUser) {
+function deleteTsContractFromSheet(token, contractId, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireAdmin_(currentUser, 'xóa trường khỏi danh mục hợp đồng tuyển sinh');
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const s = getTsContractsSheet(ss);
+    const s = getTsContractsSheet_(ss);
     const data = s.getDataRange().getValues();
     for (let i = 1; i < data.length; i++) {
       if (String(data[i][0]).trim() === String(contractId).trim() || 
@@ -247,14 +255,20 @@ function deleteTsContractFromSheet(contractId, currentUser) {
 /**
  * Tải riêng số liệu Hợp đồng Tuyển sinh phục vụ On-Demand Loading
  */
-function fetchEnrollmentData() {
-  const cached = getAppCacheChunked('TS_ENROLLMENT_DATA');
+function fetchEnrollmentData(token) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
+  return fetchEnrollmentData_();
+}
+
+function fetchEnrollmentData_() {
+  const cached = getAppCacheChunked_('TS_ENROLLMENT_DATA');
   if (cached) return cached;
 
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let tsContracts = [];
   try {
-    const tsSheet = getTsContractsSheet(ss);
+    const tsSheet = getTsContractsSheet_(ss);
     if (tsSheet && tsSheet.getLastRow() > 1) {
       const rows = tsSheet.getDataRange().getValues();
       const headers = rows[0].map(h => String(h).trim());
@@ -339,7 +353,7 @@ function fetchEnrollmentData() {
 
   let tsWishes = [];
   try {
-    const wishSheet = getTsWishesSheet(ss);
+    const wishSheet = getTsWishesSheet_(ss);
     if (wishSheet && wishSheet.getLastRow() > 1) {
       const rows = wishSheet.getDataRange().getValues();
       const headers = rows[0].map(h => String(h).trim());
@@ -368,14 +382,16 @@ function fetchEnrollmentData() {
   }
 
   const result = { tsContracts: tsContracts, tsWishes: tsWishes };
-  setAppCacheChunked('TS_ENROLLMENT_DATA', result, 1800);
+  setAppCacheChunked_('TS_ENROLLMENT_DATA', result, 1800);
   return result;
 }
 
 /**
  * Nhap du lieu dong loat cho mot nam tu Excel (Contracts & Wishes)
  */
-function batchImportTsYearData(year, contractsList, wishesList, currentUser) {
+function batchImportTsYearData(token, year, contractsList, wishesList, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     year = Number(year) || 2026;
@@ -387,7 +403,7 @@ function batchImportTsYearData(year, contractsList, wishesList, currentUser) {
 
     // 1. Luu hop dong
     if (contractsList && contractsList.length > 0) {
-      const cSheet = getTsContractsSheet(ss);
+      const cSheet = getTsContractsSheet_(ss);
       const cData = cSheet.getDataRange().getValues();
       let cHeaders = cData[0].map(h => String(h).trim());
       if (!cHeaders.includes('year')) {
@@ -416,7 +432,7 @@ function batchImportTsYearData(year, contractsList, wishesList, currentUser) {
 
     // 2. Luu nguyen vong
     if (wishesList && wishesList.length > 0) {
-      const wSheet = getTsWishesSheet(ss);
+      const wSheet = getTsWishesSheet_(ss);
       const wData = wSheet.getDataRange().getValues();
       let wHeaders = wData[0].map(h => String(h).trim());
       if (!wHeaders.includes('year')) {
@@ -441,8 +457,8 @@ function batchImportTsYearData(year, contractsList, wishesList, currentUser) {
       }
     }
 
-    if (typeof clearAppCache === 'function') {
-      clearAppCache();
+    if (typeof clearAppCache_ === 'function') {
+      clearAppCache_();
     }
 
     return { success: true, countContracts: countContracts, countWishes: countWishes };
@@ -455,13 +471,15 @@ function batchImportTsYearData(year, contractsList, wishesList, currentUser) {
 /**
  * Lưu cập nhật trạng thái hàng loạt cho nhiều hợp đồng tuyển sinh
  */
-function batchSaveTsContractsToSheet(contractsList, currentUser) {
+function batchSaveTsContractsToSheet(token, contractsList, _clientUser) {
+  const currentUser = requireUser_(token);
+  requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
   try {
     if (!contractsList || !Array.isArray(contractsList) || contractsList.length === 0) {
       return { success: true, count: 0 };
     }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
-    const s = getTsContractsSheet(ss);
+    const s = getTsContractsSheet_(ss);
     const data = s.getDataRange().getValues();
     let headers = data[0].map(h => String(h).trim());
     if (!headers.includes('year')) {
@@ -504,8 +522,8 @@ function batchSaveTsContractsToSheet(contractsList, currentUser) {
       }
     });
 
-    if (typeof clearAppCache === 'function') {
-      clearAppCache();
+    if (typeof clearAppCache_ === 'function') {
+      clearAppCache_();
     }
 
     return { success: true, count: contractsList.length };

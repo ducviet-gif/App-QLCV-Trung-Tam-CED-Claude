@@ -14,7 +14,7 @@ const SHEETS = {
  * Hàm tìm kiếm Sheet thông minh:
  * Tự động nhận diện tab bất kể tiếng Anh hay tiếng Việt có/không dấu
  */
-function findSheet(ss, possibleNames, headerKeywords) {
+function findSheet_(ss, possibleNames, headerKeywords) {
   if (!ss) return null;
   // 1. Tìm chính xác theo tên
   for (let i = 0; i < possibleNames.length; i++) {
@@ -54,7 +54,7 @@ function findSheet(ss, possibleNames, headerKeywords) {
   return null;
 }
 
-function normalizeDepartmentNameServer(name) {
+function normalizeDepartmentNameServer_(name) {
   const raw = String(name || '').trim();
   if (!raw) return '';
   const low = raw.toLowerCase().replace(/\s+/g, ' ').replace(/[–—]/g, '-');
@@ -64,29 +64,29 @@ function normalizeDepartmentNameServer(name) {
   return raw;
 }
 
-function getTasksSheet(ss) {
-  let s = findSheet(ss, ['Tasks', 'NhiemVu', 'Nhiệm vụ', 'Nhiem_Vu', 'DanhSachNhiemVu'], ['department', 'phongban', 'lead', 'chutri', 'title']);
+function getTasksSheet_(ss) {
+  let s = findSheet_(ss, ['Tasks', 'NhiemVu', 'Nhiệm vụ', 'Nhiem_Vu', 'DanhSachNhiemVu'], ['department', 'phongban', 'lead', 'chutri', 'title']);
   if (!s) s = ss.getSheetByName(SHEETS.TASKS) || ss.insertSheet(SHEETS.TASKS);
   return s;
 }
 
-function getConfigSheet(ss) {
-  let s = findSheet(ss, ['Config', 'CauHinh', 'Cấu hình', 'Cau_Hinh', 'Settings', 'ThietLap'], ['staffid', 'staffname', 'username', 'password', 'chucdanh']);
+function getConfigSheet_(ss) {
+  let s = findSheet_(ss, ['Config', 'CauHinh', 'Cấu hình', 'Cau_Hinh', 'Settings', 'ThietLap'], ['staffid', 'staffname', 'username', 'password', 'chucdanh']);
   if (!s) s = ss.getSheetByName(SHEETS.CONFIG) || ss.insertSheet(SHEETS.CONFIG);
   return s;
 }
 
-function getHistorySheet(ss) {
-  let s = findSheet(ss, ['History', 'LichSu', 'Lịch sử', 'Lich_Su', 'NhatKy'], ['taskid', 'action', 'details', 'nhatky']);
+function getHistorySheet_(ss) {
+  let s = findSheet_(ss, ['History', 'LichSu', 'Lịch sử', 'Lich_Su', 'NhatKy'], ['taskid', 'action', 'details', 'nhatky']);
   if (!s) s = ss.getSheetByName(SHEETS.HISTORY) || ss.insertSheet(SHEETS.HISTORY);
   return s;
 }
 
-function logSystemAction(moduleName, targetId, action, details, user) {
+function logSystemAction_(moduleName, targetId, action, details, user) {
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     if (!ss) return;
-    const histSheet = getHistorySheet(ss);
+    const histSheet = getHistorySheet_(ss);
     if (!histSheet) return;
 
     if (histSheet.getLastRow() === 0) {
@@ -113,24 +113,24 @@ function logSystemAction(moduleName, targetId, action, details, user) {
       String(moduleName || 'Quản lý nhiệm vụ')
     ]);
   } catch(e) {
-    Logger.log('logSystemAction error: ' + e);
+    Logger.log('logSystemAction_ error: ' + e);
   }
 }
 
-function getContractsSheet(ss) {
-  let s = findSheet(ss, ['Contracts', 'HopDong', 'Hợp đồng', 'Hop_Dong', 'DanhSachHopDong'], ['contract', 'hopdong', 'partner', 'doitac', 'value']);
+function getContractsSheet_(ss) {
+  let s = findSheet_(ss, ['Contracts', 'HopDong', 'Hợp đồng', 'Hop_Dong', 'DanhSachHopDong'], ['contract', 'hopdong', 'partner', 'doitac', 'value']);
   if (!s) s = ss.getSheetByName(SHEETS.CONTRACTS) || ss.insertSheet(SHEETS.CONTRACTS);
   return s;
 }
 
-function getInvoicesSheet(ss) {
-  let s = findSheet(ss, ['Invoices', 'HoaDon', 'Hóa đơn', 'Hoa_Don', 'DanhSachHoaDon'], ['invoice', 'hoadon', 'symbol', 'kyhieu', 'vat']);
+function getInvoicesSheet_(ss) {
+  let s = findSheet_(ss, ['Invoices', 'HoaDon', 'Hóa đơn', 'Hoa_Don', 'DanhSachHoaDon'], ['invoice', 'hoadon', 'symbol', 'kyhieu', 'vat']);
   if (!s) s = ss.getSheetByName(SHEETS.INVOICES) || ss.insertSheet(SHEETS.INVOICES);
   return s;
 }
 
-function getTsContractsSheet(ss) {
-  let s = findSheet(ss, ['TS_TienDoHopDong', 'TienDoHopDong', 'TS_Contracts']);
+function getTsContractsSheet_(ss) {
+  let s = findSheet_(ss, ['TS_TienDoHopDong', 'TienDoHopDong', 'TS_Contracts']);
   if (!s) {
     s = ss.insertSheet('TS_TienDoHopDong');
     const headers = [
@@ -170,8 +170,8 @@ function getTsContractsSheet(ss) {
   return s;
 }
 
-function getTsWishesSheet(ss) {
-  let s = findSheet(ss, ['TS_SoLieuGoc', 'SoLieuGoc', 'TS_Wishes']);
+function getTsWishesSheet_(ss) {
+  let s = findSheet_(ss, ['TS_SoLieuGoc', 'SoLieuGoc', 'TS_Wishes']);
   if (!s) {
     s = ss.insertSheet('TS_SoLieuGoc');
     const headers = [
@@ -216,17 +216,22 @@ function include(filename) {
 /**
  * 1. Lấy toàn bộ dữ liệu từ Sheet (Tự động nhận diện cột linh hoạt và không báo lỗi biến)
  */
-function fetchAllAppData() {
+function fetchAllAppData(token) {
+  const user = requireUser_(token);
+  const raw = buildRawAppData_();
+  if (!raw || !raw.success) return raw;
+  return scopeAppDataForUser_(raw, user);
+}
+
+/**
+ * Đọc toàn bộ dữ liệu thô (KHÔNG chứa mật khẩu). Chỉ dùng nội bộ, luôn lọc qua scopeAppDataForUser_ trước khi trả về trình duyệt.
+ */
+function buildRawAppData_() {
   try {
-    // 1. Kiểm tra Cache trước
-    const cached = getAppCacheChunked('ALL_APP_DATA');
-    if (cached) {
-      return cached;
-    }
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     
     // Đọc Tasks
-    const taskSheet = getTasksSheet(ss);
+    const taskSheet = getTasksSheet_(ss);
     const tasks = [];
     if (taskSheet && taskSheet.getLastRow() > 1) {
       const taskRows = taskSheet.getDataRange().getValues();
@@ -248,7 +253,7 @@ function fetchAllAppData() {
         
         // Chuẩn hóa và đảm bảo mapping đầy đủ các trường
         obj.id = String(row[0] || obj.id || '');
-        obj.department = normalizeDepartmentNameServer(row[1] || obj.department || '');
+        obj.department = normalizeDepartmentNameServer_(row[1] || obj.department || '');
         obj.workType = String(row[2] || obj.workType || 'Theo kế hoạch');
         obj.year = row[3] !== undefined && row[3] !== '' ? Number(row[3]) : (Number(obj.year) || 2026);
         obj.month = row[4] !== undefined && row[4] !== '' ? Number(row[4]) : (Number(obj.month) || 10);
@@ -284,7 +289,7 @@ function fetchAllAppData() {
               });
               // Sắp xếp ý kiến chỉ đạo mới nhất lên trên cùng
               obj.directionsList.sort(function(a, b) {
-                return parseDirectionTimeServer(b) - parseDirectionTimeServer(a);
+                return parseDirectionTimeServer_(b) - parseDirectionTimeServer_(a);
               });
             }
           } catch(e) {
@@ -334,10 +339,10 @@ function fetchAllAppData() {
           try {
             const parsedCd = typeof rawCollabDepts === 'string' ? JSON.parse(rawCollabDepts) : rawCollabDepts;
             if (Array.isArray(parsedCd)) {
-              obj.collabDepartments = Array.from(new Set(parsedCd.map(x => normalizeDepartmentNameServer(x)).filter(Boolean)));
+              obj.collabDepartments = Array.from(new Set(parsedCd.map(x => normalizeDepartmentNameServer_(x)).filter(Boolean)));
             }
           } catch(e) {
-            obj.collabDepartments = Array.from(new Set(String(rawCollabDepts).split(',').map(x => normalizeDepartmentNameServer(x)).filter(Boolean)));
+            obj.collabDepartments = Array.from(new Set(String(rawCollabDepts).split(',').map(x => normalizeDepartmentNameServer_(x)).filter(Boolean)));
           }
         }
 
@@ -374,7 +379,7 @@ function fetchAllAppData() {
     }
 
     // Đọc History cho tất cả phân hệ
-    const histSheet = getHistorySheet(ss);
+    const histSheet = getHistorySheet_(ss);
     const systemActionLogs = [];
     if (histSheet && histSheet.getLastRow() > 1) {
       const histRows = histSheet.getDataRange().getValues();
@@ -430,7 +435,7 @@ function fetchAllAppData() {
     }
 
     // Đọc Config
-    const cfgSheet = getConfigSheet(ss);
+    const cfgSheet = getConfigSheet_(ss);
     const staff = [];
     const departments = [];
     const roles = [];
@@ -444,75 +449,10 @@ function fetchAllAppData() {
       for (let i = 1; i < cfgRows.length; i++) {
         const r = cfgRows[i];
         if (r[0] && r[1]) {
-          let readNotifs = [];
-          if (r[8] && String(r[8]).trim() !== '') {
-            try {
-              readNotifs = typeof r[8] === 'string' ? JSON.parse(r[8]) : r[8];
-            } catch(e) {
-              readNotifs = [];
-            }
-          }
-
-          const sRole = String(r[2] || 'Chuyên viên').trim();
-          const sDeptNormPre = normalizeDepartmentNameServer(r[3] || '');
-          const isAdminDeptHead = sRole === 'Trưởng phòng' && sDeptNormPre.toLowerCase() === 'phòng hành chính';
-          const isCenterRole = ['Admin', 'Giám đốc', 'Phó Giám đốc', 'Chánh Văn phòng'].includes(sRole) || isAdminDeptHead;
-          let allowedMenus = isCenterRole
-            ? ['dashboard', 'work', 'personal', 'stats', 'contracts', 'enrollment', 'projects']
-            : ['work', 'personal', 'stats', 'contracts', 'enrollment'];
-          // Menu lưu ở Cột U (index 20) hoặc Cột J (index 9)
-          const rawMenu = (r[20] && String(r[20]).trim() !== '') ? r[20] : (r[9] && String(r[9]).trim() !== '' ? r[9] : '');
-          if (rawMenu) {
-            try {
-              const parsed = typeof rawMenu === 'string' ? JSON.parse(rawMenu) : rawMenu;
-              if (Array.isArray(parsed)) {
-                // Chuẩn hóa 'contract' -> 'contracts'
-                allowedMenus = parsed.map(m => String(m).trim() === 'contract' ? 'contracts' : String(m).trim());
-              }
-            } catch(e) {}
-          }
-
-          let sEmail = String(r[18] || '').trim();
-          if (!sEmail && r[9] && String(r[9]).includes('@')) {
-            sEmail = String(r[9]).trim();
-          }
-
-          // Cột AA (index 26): Danh sách phòng phụ trách của Phó Giám đốc
-          let managedDepts = [];
-          if (r[26] && String(r[26]).trim() !== '') {
-            try {
-              const parsedMd = typeof r[26] === 'string' ? JSON.parse(r[26]) : r[26];
-              if (Array.isArray(parsedMd)) {
-                managedDepts = Array.from(new Set(parsedMd.map(x => normalizeDepartmentNameServer(x)).filter(Boolean)));
-              }
-            } catch(e) {
-              managedDepts = Array.from(new Set(String(r[26]).split(',').map(x => normalizeDepartmentNameServer(x)).filter(Boolean)));
-            }
-          }
-
-          // Cột AC (index 28): Quyền theo dõi toàn Trung tâm (Cấp 1) cho Chánh Văn phòng hoặc người được phân công
-          const rawViewAll = r[28];
-          const viewAllCenter = isCenterRole || String(rawViewAll || '').trim().toUpperCase() === 'TRUE' || rawViewAll === true;
-          const normStaffDept = normalizeDepartmentNameServer(r[3] || '') || (sRole === 'Chánh Văn phòng' ? 'Phòng Hành chính' : '');
-
-          staff.push({
-            id: String(r[0]),
-            name: String(r[1]).trim(),
-            role: sRole,
-            dept: normStaffDept,
-            username: String(r[4] || '').trim().toLowerCase(),
-            password: String(r[5] !== undefined && r[5] !== null ? r[5] : '123').trim(),
-            status: String(r[6] || 'Active').trim() === 'Inactive' ? 'Inactive' : 'Active',
-            theme: String(r[7] || 'indigo').trim() || 'indigo',
-            readNotifs: Array.isArray(readNotifs) ? readNotifs : [],
-            email: sEmail,
-            allowedMenus: allowedMenus,
-            managedDepts: managedDepts,
-            viewAllCenter: viewAllCenter
-          });
+          staff.push(buildStaffFromRow_(r));
         }
         if (r[10] && String(r[10]).trim() !== '') {
-          const normDept = normalizeDepartmentNameServer(r[10]);
+          const normDept = normalizeDepartmentNameServer_(r[10]);
           if (normDept && !departments.some(d => String(d.name || '').toLowerCase() === normDept.toLowerCase())) {
             departments.push({ id: i, name: normDept }); // Cột K (10)
           }
@@ -525,19 +465,7 @@ function fetchAllAppData() {
       }
     }
 
-    // DANH SÁCH NHÂN SỰ MẶC ĐỊNH CHUẨN CỦA ĐƠN VỊ (NẾU SHEET CHƯA CÓ NHÂN SỰ)
-    if (staff.length === 0) {
-      staff.push(
-        { id: '1', name: 'Quản Trị Viên', role: 'Admin', dept: 'Ban Quản Trị', username: 'admin', password: 'admin@123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'admin@moet.edu.vn', allowedMenus: ['dashboard', 'work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'], managedDepts: [], viewAllCenter: true },
-        { id: '2', name: 'Nguyễn Đức Việt', role: 'Trưởng phòng', dept: 'Phòng Tư vấn & Chuyển giao công nghệ', username: 'vietnd', password: 'admin@123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'vietnd@moet.edu.vn', allowedMenus: ['dashboard', 'work', 'personal', 'stats', 'contracts', 'enrollment', 'projects'], managedDepts: [], viewAllCenter: false },
-        { id: '3', name: 'Lê Phương Thảo', role: 'Chuyên viên', dept: 'Phòng Kế hoạch - Tài chính', username: 'lepth', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'lepth@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'], managedDepts: [], viewAllCenter: false },
-        { id: '4', name: 'Nguyễn Mai Trang', role: 'Chuyên viên', dept: 'Phòng Kế hoạch - Tài chính', username: 'trangnm', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'trangnm@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'], managedDepts: [], viewAllCenter: false },
-        { id: '5', name: 'Nguyễn Anh Kinh', role: 'Chuyên viên', dept: 'Phòng Tư vấn & Chuyển giao công nghệ', username: 'kinhna', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'kinhna@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'], managedDepts: [], viewAllCenter: false },
-        { id: '6', name: 'Nguyễn Hoàng My', role: 'Chuyên viên', dept: 'Phòng Cơ sở dữ liệu & Chuyển đổi số', username: 'mynh', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'mynh@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'], managedDepts: [], viewAllCenter: false },
-        { id: '7', name: 'Nguyễn Thị Hướng', role: 'Chuyên viên', dept: 'Phòng Hành chính', username: 'huongnt', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'huongnt@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'], managedDepts: [], viewAllCenter: false },
-        { id: '8', name: 'Nguyễn Quốc Tuấn', role: 'Chuyên viên', dept: 'Phòng Cơ sở dữ liệu & Chuyển đổi số', username: 'tuannq', password: '123', status: 'Active', theme: 'indigo', readNotifs: [], email: 'tuannq@moet.edu.vn', allowedMenus: ['work', 'personal', 'stats', 'contracts', 'enrollment'], managedDepts: [], viewAllCenter: false }
-      );
-    }
+    // Không còn nhân sự mặc định có mật khẩu sẵn: nếu sheet Config trống, chủ script cần thêm tài khoản Admin trực tiếp vào sheet.
 
     // DANH MỤC MẶC ĐỊNH CHUẨN CỦA ĐƠN VỊ (FALLBACK NẾU SHEET TRỐNG)
     const defaultDepts = [
@@ -590,7 +518,7 @@ function fetchAllAppData() {
     }
 
     // Đọc Contracts (Nhận diện thông minh & Chuẩn hóa 18 cột)
-    let contractSheet = getContractsSheet(ss);
+    let contractSheet = getContractsSheet_(ss);
     const contracts = [];
     const STANDARD_CONTRACT_HEADERS = [
       'id', 'contract_type_io', 'code', 'name', 'partner', 'form', 'category',
@@ -753,7 +681,7 @@ function fetchAllAppData() {
     }
 
     // Đọc Invoices (Quản lý Hóa đơn theo Hợp đồng)
-    let invoiceSheet = getInvoicesSheet(ss);
+    let invoiceSheet = getInvoicesSheet_(ss);
     const invoices = [];
     const STANDARD_INVOICE_HEADERS = [
       'id', 'contract_id', 'contract_code', 'invoice_type_io', 'date',
@@ -825,7 +753,7 @@ function fetchAllAppData() {
     // Đọc Tiến độ Hợp đồng Tuyển sinh
     let tsContracts = [];
     try {
-      const tsSheet = getTsContractsSheet(ss);
+      const tsSheet = getTsContractsSheet_(ss);
       if (tsSheet && tsSheet.getLastRow() > 1) {
         const tsRows = tsSheet.getDataRange().getValues();
         const headers = tsRows[0].map(h => String(h).trim());
@@ -933,7 +861,7 @@ function fetchAllAppData() {
     // Đọc Số liệu gốc Nghiệm thu Tuyển sinh
     let tsWishes = [];
     try {
-      const wishSheet = getTsWishesSheet(ss);
+      const wishSheet = getTsWishesSheet_(ss);
       if (wishSheet && wishSheet.getLastRow() > 1) {
         const wishRows = wishSheet.getDataRange().getValues();
         const headers = wishRows[0].map(h => String(h).trim());
@@ -1010,8 +938,8 @@ function fetchAllAppData() {
       tsAuditSummary: (typeof TS_SEED_DATA !== "undefined" ? TS_SEED_DATA.auditSummary : null),
       projectsData: (function() {
         try {
-          if (typeof fetchProjectsData === 'function') {
-            var prjRes = fetchProjectsData();
+          if (typeof fetchProjectsData_ === 'function') {
+            var prjRes = fetchProjectsData_();
             if (prjRes && prjRes.success && prjRes.data) return prjRes.data;
           }
         } catch(e) {
@@ -1038,7 +966,7 @@ function fetchAllAppData() {
  * 2. Lưu / Cập nhật nhiệm vụ và gửi Email thông báo tự động
  */
 
-function parseDirectionTimeServer(d) {
+function parseDirectionTimeServer_(d) {
   if (!d) return 0;
   if (d.id && String(d.id).indexOf('DIR_') === 0) {
     var raw = String(d.id).replace('DIR_', '').split('_')[0];
