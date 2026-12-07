@@ -1,88 +1,100 @@
 <!-- ======================= TAB 0: DASHBOARD ĐIỀU HÀNH CẤP TRUNG TÂM ======================= -->
 <div x-show="mainTab === 'dashboard'" x-cloak class="space-y-4" x-init="if (mainTab === 'dashboard') scheduleDashboardChartsRender(); $watch('workTasks', () => { if (mainTab === 'dashboard') scheduleDashboardChartsRender(); });">
 
-    <!-- 1. BANNER ĐIỀU HÀNH & BỘ LỌC NHANH -->
-    <div class="card-3d rounded-2xl p-4 sm:p-5 bg-gradient-to-r from-indigo-950 via-indigo-900 to-sky-900 text-white border border-indigo-700/60 relative overflow-hidden">
-        <div class="absolute -top-20 -right-20 w-64 h-64 bg-sky-400/20 rounded-full blur-3xl pointer-events-none"></div>
-        <div class="absolute -bottom-24 -left-16 w-56 h-56 bg-indigo-400/20 rounded-full blur-3xl pointer-events-none"></div>
+    <!-- 1. KHỐI ĐIỀU HÀNH & BỘ LỌC NHANH (ĐỒNG NHẤT NGÔN NGỮ CARD-3D TOÀN TRANG) -->
+    <div class="card-3d rounded-2xl overflow-hidden relative">
+        <!-- Dải nhấn màu mảnh đồng bộ theo 10 chủ đề màu người dùng chọn -->
+        <div class="h-1 w-full" :class="themes[currentTheme].dotColor"></div>
 
-        <div class="relative flex flex-col xl:flex-row xl:items-center justify-between gap-4">
-            <div class="flex items-start sm:items-center gap-3.5">
-                <div class="icon-orb-3d w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-amber-500 to-orange-600 flex items-center justify-center text-white text-xl shrink-0">
-                    <i class="fa-solid fa-building-columns"></i>
-                </div>
-                <div>
-                    <div class="flex flex-wrap items-center gap-2">
-                        <h2 class="text-base sm:text-lg font-black tracking-wide uppercase">Trung Tâm Điều Hành & Giám Sát Tiến Độ CED</h2>
-                        <span class="badge-3d bg-white/15 border border-white/25 text-amber-200 text-[10px] font-bold px-2.5 py-0.5 rounded-full">
-                            <i class="fa-solid fa-layer-group mr-1"></i>Tổng hợp chuẩn Nhiệm vụ Cấp 1
-                        </span>
+        <div class="p-4 sm:p-5 space-y-3.5">
+            <!-- Hàng 1: Nhận diện trang Điều hành & Nút hành động chính -->
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 pb-3.5 border-b border-slate-200">
+                <div class="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <div class="icon-orb-3d w-11 h-11 rounded-2xl flex items-center justify-center text-white text-lg shrink-0"
+                         :class="themes[currentTheme].dotColor">
+                        <i class="fa-solid fa-building-columns"></i>
                     </div>
-                    <p class="text-xs text-indigo-100/90 mt-0.5">
-                        Xin chào <strong class="text-white" x-text="currentUser.name"></strong> (<span x-text="currentUser.role"></span>) — So sánh hiệu suất phòng ban, theo dõi thực hiện ý kiến chỉ đạo Ban Giám đốc & cảnh báo trọng điểm.
-                    </p>
+                    <div class="min-w-0">
+                        <div class="flex flex-wrap items-center gap-2">
+                            <h2 class="text-sm sm:text-base font-black text-slate-800 tracking-wide uppercase">Trung Tâm Điều Hành &amp; Giám Sát Tiến Độ CED</h2>
+                            <span class="badge-3d bg-indigo-50 border border-indigo-200 text-indigo-700 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                                <i class="fa-solid fa-layer-group mr-1"></i>Tổng hợp chuẩn Nhiệm vụ Cấp 1
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5 leading-relaxed">
+                            Xin chào <strong class="text-slate-800" x-text="currentUser.name"></strong> (<span x-text="currentUser.role"></span>) — So sánh hiệu suất phòng ban, theo dõi thực hiện ý kiến chỉ đạo Ban Giám đốc &amp; cảnh báo trọng điểm.
+                        </p>
+                    </div>
                 </div>
+
+                <!-- Nút Giao nhiệm vụ nhanh đặt thẳng hàng góc phải -->
+                <template x-if="isAdmin() || isDirectorate() || isDeptLeader()">
+                    <button type="button" @click="quickAssignTaskFromDashboard()"
+                            class="btn-3d bg-emerald-600 hover:bg-emerald-700 text-white px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-1.5 shrink-0 self-start md:self-auto cursor-pointer">
+                        <i class="fa-solid fa-paper-plane"></i>
+                        <span>+ Giao Nhiệm Vụ Ngay</span>
+                    </button>
+                </template>
             </div>
 
-            <!-- CỤM LỌC PHẠM VI, KỲ & GIAO VIỆC NHANH -->
-            <div class="flex flex-wrap items-center gap-2">
-                <!-- Nút chuyển nhanh phạm vi phòng -->
-                <div class="inline-flex rounded-xl bg-white/10 p-1 border border-white/20 backdrop-blur-sm">
-                    <button type="button" @click="setDashboardScope('all')"
-                            :class="dashboardFilter.scope === 'all' ? 'bg-white text-indigo-950 font-black shadow-md' : 'text-white/85 hover:text-white'"
-                            class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
-                        <i class="fa-solid fa-globe mr-1"></i> Toàn Trung tâm
-                    </button>
-                    <template x-if="dashboardHasManagedDepts">
-                        <button type="button" @click="setDashboardScope('managed')"
-                                :class="dashboardFilter.scope === 'managed' ? 'bg-amber-400 text-slate-950 font-black shadow-md' : 'text-amber-200 hover:text-white'"
-                                class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer">
-                            <i class="fa-solid fa-star mr-1"></i> Phòng phụ trách (<span x-text="dashboardManagedDepts.length"></span>)
+            <!-- Hàng 2: Thanh bộ lọc Phạm vi & Kỳ báo cáo đồng bộ Tab 1 / Tab 3 -->
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-2.5">
+                <!-- Cụm lọc Phạm vi phòng ban -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Phạm vi:</span>
+
+                    <div class="inline-flex rounded-xl bg-slate-100 p-0.5 border border-slate-200">
+                        <button type="button" @click="setDashboardScope('all')"
+                                :class="dashboardFilter.scope === 'all' ? (themes[currentTheme].buttonPrimary + ' text-white font-bold shadow-sm') : 'text-slate-600 hover:text-slate-900 font-semibold'"
+                                class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer flex items-center gap-1.5">
+                            <i class="fa-solid fa-globe"></i>
+                            <span>Toàn Trung tâm</span>
                         </button>
-                    </template>
+                        <template x-if="dashboardHasManagedDepts">
+                            <button type="button" @click="setDashboardScope('managed')"
+                                    :class="dashboardFilter.scope === 'managed' ? 'bg-amber-500 text-white font-bold shadow-sm' : 'text-amber-700 hover:text-amber-900 font-semibold'"
+                                    class="px-3 py-1.5 rounded-lg text-xs transition cursor-pointer flex items-center gap-1.5">
+                                <i class="fa-solid fa-star"></i>
+                                <span>Phòng phụ trách (<span x-text="dashboardManagedDepts.length"></span>)</span>
+                            </button>
+                        </template>
+                    </div>
+
+                    <select :value="dashboardFilter.scope === 'dept' ? dashboardFilter.department : 'all'"
+                            @change="$event.target.value === 'all' ? setDashboardScope('all') : setDashboardScope('dept', $event.target.value)"
+                            :class="dashboardFilter.scope === 'dept' ? 'bg-indigo-50 text-indigo-800 border-indigo-300 font-bold' : 'bg-white text-slate-700 border-slate-300 font-semibold'"
+                            class="hover:border-indigo-400 border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition cursor-pointer">
+                        <option value="all">-- Lọc 1 phòng cụ thể --</option>
+                        <template x-for="dName in dashboardBusinessDepartments" :key="dName">
+                            <option :value="dName" x-text="dName"></option>
+                        </template>
+                    </select>
                 </div>
 
-                <!-- Chọn nhanh từng phòng -->
-                <select :value="dashboardFilter.scope === 'dept' ? dashboardFilter.department : 'all'"
-                        @change="$event.target.value === 'all' ? setDashboardScope('all') : setDashboardScope('dept', $event.target.value)"
-                        class="bg-white/15 hover:bg-white/20 text-white border border-white/25 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none">
-                    <option value="all" class="text-slate-800">-- Lọc 1 phòng cụ thể --</option>
-                    <template x-for="dName in dashboardBusinessDepartments" :key="dName">
-                        <option :value="dName" class="text-slate-800" x-text="dName"></option>
-                    </template>
-                </select>
-
-                <!-- Lọc kỳ thời gian chuẩn: Quý 1,2,3,4 / 6 tháng đầu năm / 6 tháng cuối năm / Năm -->
-                <div class="inline-flex items-center gap-1.5">
+                <!-- Cụm lọc Kỳ báo cáo chuẩn -->
+                <div class="flex flex-wrap items-center gap-2">
+                    <span class="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Kỳ báo cáo:</span>
                     <select x-model="dashboardFilter.periodType" @change="scheduleDashboardChartsRender()"
-                            class="bg-white/15 hover:bg-white/20 text-white border border-white/25 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none">
-                        <option value="all" class="text-slate-800">Kỳ: Tất cả</option>
-                        <option value="q1" class="text-slate-800">Quý 1 (T1 - T3)</option>
-                        <option value="q2" class="text-slate-800">Quý 2 (T4 - T6)</option>
-                        <option value="q3" class="text-slate-800">Quý 3 (T7 - T9)</option>
-                        <option value="q4" class="text-slate-800">Quý 4 (T10 - T12)</option>
-                        <option value="h1" class="text-slate-800">6 tháng đầu năm (T1 - T6)</option>
-                        <option value="h2" class="text-slate-800">6 tháng cuối năm (T7 - T12)</option>
-                        <option value="year" class="text-slate-800">Cả năm</option>
+                            :class="dashboardFilter.periodType !== 'all' ? 'bg-indigo-50 text-indigo-800 border-indigo-300 font-bold' : 'bg-white text-slate-700 border-slate-300 font-semibold'"
+                            class="hover:border-indigo-400 border rounded-xl px-3 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition cursor-pointer">
+                        <option value="all">Kỳ: Tất cả</option>
+                        <option value="q1">Quý 1 (T1 - T3)</option>
+                        <option value="q2">Quý 2 (T4 - T6)</option>
+                        <option value="q3">Quý 3 (T7 - T9)</option>
+                        <option value="q4">Quý 4 (T10 - T12)</option>
+                        <option value="h1">6 tháng đầu năm (T1 - T6)</option>
+                        <option value="h2">6 tháng cuối năm (T7 - T12)</option>
+                        <option value="year">Cả năm</option>
                     </select>
                     <template x-if="dashboardFilter.periodType !== 'all'">
                         <select x-model="dashboardFilter.year" @change="scheduleDashboardChartsRender()"
-                                class="bg-amber-400/90 hover:bg-amber-400 text-slate-950 border border-amber-300 rounded-xl px-2.5 py-1.5 text-xs font-black focus:outline-none">
+                                class="bg-indigo-50 hover:bg-indigo-100 text-indigo-800 border border-indigo-300 rounded-xl px-2.5 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-indigo-500/20 transition cursor-pointer">
                             <option value="2025">Năm 2025</option>
                             <option value="2026">Năm 2026</option>
                             <option value="2027">Năm 2027</option>
                         </select>
                     </template>
                 </div>
-
-                <!-- Nút Giao nhiệm vụ nhanh (BGĐ, Admin, Trưởng/Phó phòng) -->
-                <template x-if="isAdmin() || isDirectorate() || isDeptLeader()">
-                    <button type="button" @click="quickAssignTaskFromDashboard()"
-                            class="btn-3d bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 cursor-pointer">
-                        <i class="fa-solid fa-paper-plane"></i>
-                        <span>+ Giao Nhiệm Vụ Ngay</span>
-                    </button>
-                </template>
             </div>
         </div>
     </div>
@@ -236,7 +248,7 @@
                         <tr class="hover:bg-indigo-50/50 transition">
                             <td class="p-2.5 text-center font-bold text-slate-500 border-r border-slate-200" x-text="idx + 1"></td>
                             <td class="p-2.5 border-r border-slate-200">
-                                <button type="button" @click="jumpToDepartmentTasks(d.name, 'all')" class="text-left font-bold text-slate-800 hover:text-indigo-700 hover:underline flex items-center gap-1.5 cursor-pointer">
+                                <button type="button" @click="jumpToDepartmentTasks(d.name, 'all', { hostOnly: true })" class="text-left font-bold text-slate-800 hover:text-indigo-700 hover:underline flex items-center gap-1.5 cursor-pointer">
                                     <span x-text="d.name"></span>
                                     <template x-if="d.isManaged">
                                         <span class="text-[9px] bg-amber-100 text-amber-800 border border-amber-300 px-1.5 py-0.2 rounded-full font-bold">Phụ trách</span>
@@ -273,7 +285,7 @@
                 </tbody>
                 <tfoot x-show="dashboardDeptReport.rows.length > 0">
                     <tr class="bg-indigo-50/80 font-black text-slate-900 border-t-2 border-indigo-200">
-                        <td colspan="2" class="p-2.5 text-right uppercase border-r border-slate-300">Tổng cộng toàn phạm vi:</td>
+                        <td colspan="2" class="p-2.5 text-right uppercase border-r border-slate-300">Tổng cộng:</td>
                         <td class="p-2.5 text-center border-r border-slate-300"><button type="button" @click="openReportCellDetail('dashboard', 'ALL', 'all')" class="text-indigo-900 hover:underline cursor-pointer" x-text="dashboardDeptReport.totals.total"></button></td>
                         <td class="p-2.5 text-center border-r border-slate-200"><button type="button" @click="openReportCellDetail('dashboard', 'ALL', 'done_ontime')" class="text-emerald-700 hover:underline cursor-pointer" x-text="dashboardDeptReport.totals.doneOnTime"></button></td>
                         <td class="p-2.5 text-center text-emerald-700 border-r border-slate-300" x-text="dashboardDeptReport.totals.doneOnTimeRate"></td>
@@ -323,7 +335,7 @@
                 <i class="fa-solid fa-fire text-rose-600"></i>
                 <span>Nhiệm Vụ Trọng Điểm / Quá Hạn Cần Lưu Ý (Cấp 1)</span>
             </h3>
-            <button type="button" @click="jumpToDepartmentTasks('all', 'overdue')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">
+            <button type="button" @click="jumpToDepartmentTasks(dashboardFilter.scope === 'dept' ? dashboardFilter.department : 'all', 'critical')" class="text-xs font-bold text-indigo-600 hover:underline cursor-pointer">
                 Xem tất cả &rarr;
             </button>
         </div>

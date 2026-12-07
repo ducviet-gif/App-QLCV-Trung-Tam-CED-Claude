@@ -116,7 +116,7 @@ isLoggedIn: false,
 
                 workTasks: [],
                 expandedTaskIds: [],
-                workFilter: { search: '', deadlineFilter: 'all', levelFilter: 'all', coordRole: 'all', hideCompleted: true, onlyWatched: false, weightFilter: 'all', department: 'all', workType: 'all', year: 'all', month: 'all', week: 'all', person: 'all', status: 'all', quickBox: 'all' },
+                workFilter: { search: '', deadlineFilter: 'all', levelFilter: 'all', coordRole: 'all', hideCompleted: true, onlyWatched: false, weightFilter: 'all', department: 'all', workType: 'all', year: 'all', month: 'all', week: 'all', person: 'all', status: 'all', quickBox: 'all', dashboardPeriod: 'all', dashboardYear: '', dashboardDeptIncludeCollab: false, excludeCancelled: false, dashboardBannerLabel: '' },
                 workPagination: { currentPage: 1, pageSize: 15 },
                 personalPagination: { currentPage: 1, pageSize: 15 },
                 personalFilter: {
@@ -334,6 +334,13 @@ isLoggedIn: false,
                         localStorage.setItem('WK_DARK_MODE_' + uId, val);
                         localStorage.setItem('WK_DARK_MODE_GLOBAL', val);
                     } catch(e) {}
+                    setTimeout(() => {
+                        if (this.mainTab === 'dashboard' && typeof this.scheduleDashboardChartsRender === 'function') {
+                            this.scheduleDashboardChartsRender();
+                        } else if (this.mainTab === 'stats' && typeof this.renderCharts === 'function') {
+                            this.renderCharts();
+                        }
+                    }, 40);
                 },
 
                 _syncDarkModeClass() {

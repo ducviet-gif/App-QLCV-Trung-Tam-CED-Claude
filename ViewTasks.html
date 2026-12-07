@@ -643,6 +643,23 @@
                         </div>
                     </div>
 
+                    <!-- THANH NGỮ CẢNH KHI NHẢY TỪ THẺ THỐNG KÊ NHANH TRANG ĐIỀU HÀNH -->
+                    <template x-if="workFilter.dashboardBannerLabel">
+                        <div class="bg-indigo-50 border border-indigo-200 rounded-xl px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                            <div class="flex items-center gap-2 text-indigo-900">
+                                <i class="fa-solid fa-filter-circle-dollar text-indigo-600"></i>
+                                <span>Đang xem từ <strong>Điều hành Trung tâm</strong>:</span>
+                                <span class="font-black text-indigo-800" x-text="workFilter.dashboardBannerLabel"></span>
+                                <span class="px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200 font-bold" x-text="filteredWorkTasks.length + ' việc'"></span>
+                            </div>
+                            <button type="button" @click="resetWorkFilter()"
+                                    class="px-3 py-1 rounded-lg bg-white hover:bg-indigo-100 text-indigo-700 border border-indigo-300 font-bold transition cursor-pointer flex items-center gap-1">
+                                <i class="fa-solid fa-xmark"></i>
+                                <span>Bỏ lọc điều hành</span>
+                            </button>
+                        </div>
+                    </template>
+
                     <!-- BẢNG NHIỆM VỤ CHI TIẾT (ĐỦ RỘNG, KHÔNG DÀI TRANG, HỖ TRỢ CẤP 1 & CẤP 2) -->
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 overflow-hidden">
                         <div class="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap justify-between items-center gap-2">
@@ -1605,7 +1622,8 @@
                                 <h4 class="text-sm font-bold text-slate-800 flex items-center gap-2">
                                     <span>Danh Sách Nhiệm Vụ Theo Chỉ Tiêu:</span>
                                     <span class="text-indigo-600 font-extrabold" x-text="getMetricTitle(selectedMetric)"></span>
-                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200" x-text="getScopedFilteredMetricTasks().length + ' việc'"></span>
+                                    <span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-indigo-50 text-indigo-700 border border-indigo-200"
+                                          x-text="getScopedMetricSummary().hiddenL2Count > 0 ? (getScopedMetricSummary().totalCount + ' việc (' + getScopedFilteredMetricTasks().length + ' Cấp 1 hiển thị • ' + getScopedMetricSummary().hiddenL2Count + ' Cấp 2 ẩn tên)') : (getScopedFilteredMetricTasks().length + ' việc')"></span>
                                 </h4>
                             </div>
                             <div class="flex items-center gap-2">
@@ -1617,6 +1635,16 @@
                                 </div>
                             </div>
                         </div>
+
+                        <!-- GHI CHÚ ĐỐI CHIẾU KHI ẨN DANH SÁCH NHIỆM VỤ CẤP 2 -->
+                        <template x-if="getScopedMetricSummary().hiddenL2Count > 0">
+                            <div class="p-2.5 rounded-xl bg-purple-50/80 border border-purple-200 text-xs text-purple-950 flex items-start gap-2">
+                                <i class="fa-solid fa-shield-halved text-purple-600 mt-0.5 shrink-0"></i>
+                                <div>
+                                    <span>Tổng số liệu chỉ tiêu: <strong x-text="getScopedMetricSummary().totalCount"></strong> nhiệm vụ (hiển thị <strong x-text="getScopedMetricSummary().visibleBaseCount"></strong> nhiệm vụ Cấp 1 bên dưới + <strong x-text="getScopedMetricSummary().hiddenL2Count"></strong> nhiệm vụ Cấp 2 được ẩn danh sách/tên chi tiết theo quy tắc báo cáo; số lượng Cấp 2 trực thuộc được ghi chú ngay dưới mỗi nhiệm vụ Cấp 1).</span>
+                                </div>
+                            </div>
+                        </template>
 
                         <!-- BẢNG DANH SÁCH NHIỆM VỤ THỐNG KÊ -->
                         <div class="overflow-x-auto custom-scroll max-h-[440px]">
@@ -1644,8 +1672,18 @@
                                             <td class="p-2.5 text-center">
                                                 <span class="badge-fixed px-1.5 py-0.5 rounded text-[10px] font-bold" :class="stTask.parentId ? 'bg-purple-100 text-purple-800' : 'bg-indigo-100 text-indigo-800'" x-text="stTask.parentId ? 'Cấp 2' : 'Cấp 1'"></span>
                                             </td>
-                                            <td class="p-2.5 text-slate-600 font-medium" x-text="stTask.department"></td>
-                                            <td class="p-2.5 font-bold text-slate-900 cell-text-wrap" x-text="stTask.title"></td>
+                                            <td class="p-2.5 text-slate-600 font-medium" x-text="getHostDeptForTask(stTask) || stTask.department"></td>
+                                            <td class="p-2.5 font-bold text-slate-900 cell-text-wrap">
+                                                <div x-text="stTask.title"></div>
+                                                <template x-if="!stTask.parentId && !statsOnlyLevel1 && getLevel2StatsNoteForParent(stTask.id)">
+                                                    <div class="mt-1">
+                                                        <span class="inline-flex items-center gap-1 bg-purple-100 text-purple-800 border border-purple-200 px-2 py-0.5 rounded-full text-[10px] font-bold">
+                                                            <i class="fa-solid fa-sitemap text-[9px]"></i>
+                                                            <span x-text="getLevel2StatsNoteForParent(stTask.id).text"></span>
+                                                        </span>
+                                                    </div>
+                                                </template>
+                                            </td>
                                             <td class="p-2.5 font-bold text-indigo-800" x-text="stTask.lead"></td>
                                             <td class="p-2.5 text-center font-bold text-amber-800" x-text="(stTask.weight || 3) + ' ⭐'"></td>
                                             <td class="p-2.5 text-center font-semibold" :class="stTask.deadline ? 'text-slate-700' : 'text-slate-400 italic font-normal'" x-text="formatDateDisplay(stTask.deadline) || 'Không có hạn'"></td>
@@ -1677,7 +1715,8 @@
                                     </template>
                                     <template x-if="getScopedFilteredMetricTasks().length === 0">
                                         <tr>
-                                            <td colspan="12" class="p-8 text-center text-slate-400 italic">Không có nhiệm vụ nào trong nhóm chỉ tiêu này của kỳ báo cáo.</td>
+                                            <td colspan="12" class="p-8 text-center text-slate-500 italic"
+                                                x-text="(getScopedMetricSummary().hiddenL2Count > 0 && !(statsSearchQuery && statsSearchQuery.trim())) ? ('Nhóm chỉ tiêu này gồm ' + getScopedMetricSummary().hiddenL2Count + ' nhiệm vụ Cấp 2 (không có nhiệm vụ Cấp 1); danh sách chi tiết Cấp 2 được ẩn theo quy tắc báo cáo.') : 'Không có nhiệm vụ nào trong nhóm chỉ tiêu này của kỳ báo cáo.'"></td>
                                         </tr>
                                     </template>
                                 </tbody>

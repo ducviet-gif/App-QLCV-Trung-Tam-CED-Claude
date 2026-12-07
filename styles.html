@@ -278,6 +278,9 @@
 
         /* Khung nền trắng / sáng -> chuyển sang nền tối dịu mắt */
         body.dark-mode .bg-white,
+        body.dark-mode .bg-white\/80,
+        body.dark-mode .bg-white\/90,
+        body.dark-mode .bg-white\/95,
         body.dark-mode main .bg-white.rounded-xl,
         body.dark-mode main .bg-white.rounded-2xl,
         body.dark-mode .card-3d,
@@ -290,12 +293,27 @@
                 0 12px 28px -10px rgba(0, 0, 0, 0.65),
                 0 0 0 1px rgba(51, 65, 85, 0.55) !important;
         }
+        /* Giữ các thẻ/pill kính trong suốt đẹp mắt trên thanh Header */
+        body.dark-mode header .bg-white\/10,
+        body.dark-mode header .bg-white\/15,
+        body.dark-mode header .bg-white\/20 {
+            background: rgba(255, 255, 255, 0.14) !important;
+            color: #ffffff !important;
+        }
         body.dark-mode .bg-slate-50,
+        body.dark-mode .bg-slate-50\/30,
+        body.dark-mode .bg-slate-50\/40,
+        body.dark-mode .bg-slate-50\/50,
         body.dark-mode .bg-slate-50\/70,
         body.dark-mode .bg-slate-50\/80,
         body.dark-mode .bg-slate-100,
+        body.dark-mode .bg-slate-100\/40,
+        body.dark-mode .bg-slate-100\/50,
+        body.dark-mode .bg-slate-100\/60,
+        body.dark-mode .bg-slate-100\/75,
         body.dark-mode .bg-slate-100\/80,
         body.dark-mode .bg-slate-100\/90,
+        body.dark-mode .bg-slate-100\/95,
         body.dark-mode .bg-gray-50,
         body.dark-mode .bg-gray-100 {
             background-color: #162033 !important;
@@ -303,6 +321,7 @@
             color: #e2e8f0 !important;
         }
         body.dark-mode .bg-indigo-50,
+        body.dark-mode .bg-indigo-50\/20,
         body.dark-mode .bg-indigo-50\/30,
         body.dark-mode .bg-indigo-50\/40,
         body.dark-mode .bg-indigo-50\/50,
@@ -310,26 +329,44 @@
         body.dark-mode .bg-indigo-50\/70,
         body.dark-mode .bg-indigo-50\/80,
         body.dark-mode .bg-indigo-50\/90 {
-            background-color: rgba(49, 46, 129, 0.35) !important;
+            background-color: rgba(49, 46, 129, 0.34) !important;
         }
         body.dark-mode .bg-teal-50,
+        body.dark-mode .bg-teal-50\/10,
+        body.dark-mode .bg-teal-50\/20,
+        body.dark-mode .bg-teal-50\/30,
         body.dark-mode .bg-teal-50\/40,
         body.dark-mode .bg-teal-50\/50,
         body.dark-mode .bg-teal-50\/60,
+        body.dark-mode .bg-teal-50\/70,
         body.dark-mode .bg-emerald-50,
+        body.dark-mode .bg-emerald-50\/10,
+        body.dark-mode .bg-emerald-50\/15,
+        body.dark-mode .bg-emerald-50\/20,
+        body.dark-mode .bg-emerald-50\/30,
         body.dark-mode .bg-emerald-50\/40,
         body.dark-mode .bg-emerald-50\/50,
         body.dark-mode .bg-emerald-50\/60,
+        body.dark-mode .bg-emerald-50\/70,
         body.dark-mode .bg-emerald-50\/80 {
             background-color: rgba(6, 78, 59, 0.32) !important;
         }
         body.dark-mode .bg-sky-50,
         body.dark-mode .bg-sky-50\/50,
+        body.dark-mode .bg-sky-50\/60,
         body.dark-mode .bg-sky-50\/70,
-        body.dark-mode .bg-blue-50 {
-            background-color: rgba(12, 74, 110, 0.35) !important;
+        body.dark-mode .bg-blue-50,
+        body.dark-mode .bg-blue-50\/20,
+        body.dark-mode .bg-blue-50\/25,
+        body.dark-mode .bg-blue-50\/30,
+        body.dark-mode .bg-blue-50\/40,
+        body.dark-mode .bg-blue-50\/50 {
+            background-color: rgba(12, 74, 110, 0.34) !important;
         }
         body.dark-mode .bg-amber-50,
+        body.dark-mode .bg-amber-50\/10,
+        body.dark-mode .bg-amber-50\/20,
+        body.dark-mode .bg-amber-50\/30,
         body.dark-mode .bg-amber-50\/40,
         body.dark-mode .bg-amber-50\/50,
         body.dark-mode .bg-amber-50\/60,
@@ -338,18 +375,124 @@
             background-color: rgba(120, 53, 15, 0.32) !important;
         }
         body.dark-mode .bg-rose-50,
+        body.dark-mode .bg-rose-50\/30,
         body.dark-mode .bg-rose-50\/40,
+        body.dark-mode .bg-rose-50\/50,
         body.dark-mode .bg-rose-50\/60,
-        body.dark-mode .bg-rose-50\/70 {
+        body.dark-mode .bg-rose-50\/70,
+        body.dark-mode .bg-rose-50\/80 {
             background-color: rgba(136, 19, 55, 0.34) !important;
         }
         body.dark-mode .bg-purple-50,
+        body.dark-mode .bg-purple-50\/15,
         body.dark-mode .bg-purple-50\/20,
+        body.dark-mode .bg-purple-50\/25,
+        body.dark-mode .bg-purple-50\/30,
         body.dark-mode .bg-purple-50\/40,
         body.dark-mode .bg-purple-50\/50,
+        body.dark-mode .bg-purple-50\/60,
         body.dark-mode .bg-purple-50\/70,
+        body.dark-mode .bg-purple-50\/80,
         body.dark-mode .bg-purple-50\/90 {
             background-color: rgba(88, 28, 135, 0.34) !important;
+        }
+
+        /* 14 khung nền chuyển sắc sáng (4 hộp tiêu điểm Tab 1, Modal Chỉ đạo, thẻ tổng hợp Tab 5/6) -> chuyển sang gradient tối dịu */
+        body.dark-mode .from-rose-50,
+        body.dark-mode .from-rose-50\/40,
+        body.dark-mode .from-rose-50\/60 {
+            background-image: linear-gradient(180deg, rgba(136, 19, 55, 0.32) 0%, #131c2e 100%) !important;
+            background-color: #131c2e !important;
+        }
+        body.dark-mode .from-amber-50,
+        body.dark-mode .from-amber-50\/40,
+        body.dark-mode .from-amber-50\/70 {
+            background-image: linear-gradient(180deg, rgba(120, 53, 15, 0.32) 0%, #131c2e 100%) !important;
+            background-color: #131c2e !important;
+        }
+        body.dark-mode .from-sky-50\/40 {
+            background-image: linear-gradient(180deg, rgba(12, 74, 110, 0.32) 0%, #131c2e 100%) !important;
+            background-color: #131c2e !important;
+        }
+        body.dark-mode .from-purple-50,
+        body.dark-mode .from-purple-50\/40,
+        body.dark-mode .from-purple-50\/60 {
+            background-image: linear-gradient(180deg, rgba(88, 28, 135, 0.32) 0%, #131c2e 100%) !important;
+            background-color: #131c2e !important;
+        }
+        body.dark-mode .from-indigo-50,
+        body.dark-mode .from-indigo-50\/60 {
+            background-image: linear-gradient(180deg, rgba(49, 46, 129, 0.34) 0%, #131c2e 100%) !important;
+            background-color: #131c2e !important;
+        }
+        body.dark-mode .from-emerald-50,
+        body.dark-mode .from-emerald-50\/60 {
+            background-image: linear-gradient(180deg, rgba(6, 78, 59, 0.32) 0%, #131c2e 100%) !important;
+            background-color: #131c2e !important;
+        }
+
+        /* Chặn hiện tượng lóe nền trắng sáng khi di chuột (hover) ở chế độ Tối */
+        body.dark-mode .hover\:bg-white:hover,
+        body.dark-mode .hover\:bg-slate-50:hover,
+        body.dark-mode .hover\:bg-slate-50\/70:hover,
+        body.dark-mode .hover\:bg-slate-50\/80:hover,
+        body.dark-mode .hover\:bg-slate-100:hover,
+        body.dark-mode .hover\:bg-slate-200:hover {
+            background-color: #1e293b !important;
+        }
+        body.dark-mode .hover\:bg-indigo-50:hover,
+        body.dark-mode .hover\:bg-indigo-50\/20:hover,
+        body.dark-mode .hover\:bg-indigo-50\/30:hover,
+        body.dark-mode .hover\:bg-indigo-50\/40:hover,
+        body.dark-mode .hover\:bg-indigo-50\/50:hover,
+        body.dark-mode .hover\:bg-indigo-50\/60:hover,
+        body.dark-mode .hover\:bg-indigo-50\/90:hover,
+        body.dark-mode .hover\:bg-indigo-100:hover {
+            background-color: rgba(67, 56, 202, 0.32) !important;
+        }
+        body.dark-mode .hover\:bg-rose-50:hover,
+        body.dark-mode .hover\:bg-rose-50\/40:hover,
+        body.dark-mode .hover\:bg-rose-50\/60:hover,
+        body.dark-mode .hover\:bg-rose-100:hover,
+        body.dark-mode .hover\:bg-rose-200:hover {
+            background-color: rgba(159, 18, 57, 0.35) !important;
+        }
+        body.dark-mode .hover\:bg-amber-50:hover,
+        body.dark-mode .hover\:bg-amber-50\/40:hover,
+        body.dark-mode .hover\:bg-amber-50\/60:hover,
+        body.dark-mode .hover\:bg-amber-100:hover,
+        body.dark-mode .hover\:bg-amber-200:hover {
+            background-color: rgba(146, 64, 14, 0.38) !important;
+        }
+        body.dark-mode .hover\:bg-emerald-50:hover,
+        body.dark-mode .hover\:bg-emerald-50\/20:hover,
+        body.dark-mode .hover\:bg-emerald-100:hover,
+        body.dark-mode .hover\:bg-emerald-200:hover,
+        body.dark-mode .hover\:bg-teal-50:hover,
+        body.dark-mode .hover\:bg-teal-50\/30:hover,
+        body.dark-mode .hover\:bg-teal-50\/40:hover,
+        body.dark-mode .hover\:bg-teal-100:hover,
+        body.dark-mode .hover\:bg-teal-100\/70:hover,
+        body.dark-mode .hover\:bg-teal-200:hover {
+            background-color: rgba(6, 95, 70, 0.38) !important;
+        }
+        body.dark-mode .hover\:bg-sky-50:hover,
+        body.dark-mode .hover\:bg-sky-50\/60:hover,
+        body.dark-mode .hover\:bg-sky-100:hover,
+        body.dark-mode .hover\:bg-sky-200:hover,
+        body.dark-mode .hover\:bg-blue-100:hover,
+        body.dark-mode .hover\:bg-blue-100\/70:hover,
+        body.dark-mode .hover\:bg-blue-200:hover {
+            background-color: rgba(3, 105, 161, 0.38) !important;
+        }
+        body.dark-mode .hover\:bg-purple-50:hover,
+        body.dark-mode .hover\:bg-purple-50\/40:hover,
+        body.dark-mode .hover\:bg-purple-50\/50:hover,
+        body.dark-mode .hover\:bg-purple-50\/60:hover,
+        body.dark-mode .hover\:bg-purple-100:hover,
+        body.dark-mode .hover\:bg-purple-100\/70:hover,
+        body.dark-mode .hover\:bg-purple-200:hover {
+            background-color: rgba(107, 33, 168, 0.38) !important;
         }
 
         /* Bảng dữ liệu & cột cố định trong Dark Mode */
@@ -386,6 +529,8 @@
         }
 
         /* Chữ & đường viền tương phản cao trong Dark Mode */
+        body.dark-mode .text-black,
+        body.dark-mode .text-slate-950,
         body.dark-mode .text-slate-900,
         body.dark-mode .text-slate-800,
         body.dark-mode .text-gray-900,
@@ -412,18 +557,22 @@
         body.dark-mode .text-purple-700 {
             color: #d8b4fe !important;
         }
+        body.dark-mode .text-emerald-950,
         body.dark-mode .text-emerald-900,
         body.dark-mode .text-emerald-800,
         body.dark-mode .text-emerald-700,
         body.dark-mode .text-emerald-600,
         body.dark-mode .text-teal-950,
+        body.dark-mode .text-teal-900,
         body.dark-mode .text-teal-800,
         body.dark-mode .text-teal-700 {
             color: #6ee7b7 !important;
         }
         body.dark-mode .text-sky-950,
+        body.dark-mode .text-sky-900,
         body.dark-mode .text-sky-800,
         body.dark-mode .text-sky-700,
+        body.dark-mode .text-blue-900,
         body.dark-mode .text-blue-800,
         body.dark-mode .text-blue-700 {
             color: #7dd3fc !important;
@@ -434,6 +583,8 @@
         body.dark-mode .text-amber-700 {
             color: #fcd34d !important;
         }
+        body.dark-mode .text-rose-950,
+        body.dark-mode .text-rose-900,
         body.dark-mode .text-rose-800,
         body.dark-mode .text-rose-700,
         body.dark-mode .text-rose-600 {
@@ -441,24 +592,87 @@
         }
         body.dark-mode .border-slate-100,
         body.dark-mode .border-slate-200,
+        body.dark-mode .border-slate-200\/80,
+        body.dark-mode .border-slate-200\/90,
         body.dark-mode .border-slate-300,
         body.dark-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
         body.dark-mode .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
             border-color: #293548 !important;
         }
+        body.dark-mode .border-indigo-100,
+        body.dark-mode .border-indigo-200,
+        body.dark-mode .border-indigo-300 { border-color: rgba(99, 102, 241, 0.4) !important; }
+        body.dark-mode .border-purple-100,
+        body.dark-mode .border-purple-200,
+        body.dark-mode .border-purple-200\/90,
+        body.dark-mode .border-purple-300 { border-color: rgba(168, 85, 247, 0.4) !important; }
+        body.dark-mode .border-rose-100,
+        body.dark-mode .border-rose-200,
+        body.dark-mode .border-rose-200\/90,
+        body.dark-mode .border-rose-300 { border-color: rgba(244, 63, 94, 0.42) !important; }
+        body.dark-mode .border-amber-100,
+        body.dark-mode .border-amber-200,
+        body.dark-mode .border-amber-200\/90,
+        body.dark-mode .border-amber-300 { border-color: rgba(245, 158, 11, 0.42) !important; }
+        body.dark-mode .border-emerald-100,
+        body.dark-mode .border-emerald-200,
+        body.dark-mode .border-emerald-300,
+        body.dark-mode .border-teal-200,
+        body.dark-mode .border-teal-300 { border-color: rgba(16, 185, 129, 0.4) !important; }
+        body.dark-mode .border-sky-100,
+        body.dark-mode .border-sky-200,
+        body.dark-mode .border-sky-200\/90,
+        body.dark-mode .border-sky-300,
+        body.dark-mode .border-blue-200,
+        body.dark-mode .border-blue-300 { border-color: rgba(14, 165, 233, 0.4) !important; }
 
-        /* Badge giữ độ dễ đọc trong Dark Mode */
+        /* Badge & nhãn nền pastel giữ độ dễ đọc trong Dark Mode */
         body.dark-mode .badge-fixed,
         body.dark-mode .badge-3d {
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.45);
         }
-        body.dark-mode .bg-emerald-100 { background-color: rgba(16, 185, 129, 0.22) !important; border-color: rgba(52, 211, 153, 0.4) !important; }
-        body.dark-mode .bg-indigo-100 { background-color: rgba(99, 102, 241, 0.24) !important; border-color: rgba(129, 140, 248, 0.4) !important; }
-        body.dark-mode .bg-rose-100 { background-color: rgba(244, 63, 94, 0.24) !important; border-color: rgba(251, 113, 133, 0.45) !important; }
-        body.dark-mode .bg-amber-100, body.dark-mode .bg-amber-200 { background-color: rgba(245, 158, 11, 0.24) !important; border-color: rgba(251, 191, 36, 0.45) !important; }
-        body.dark-mode .bg-purple-100 { background-color: rgba(168, 85, 247, 0.24) !important; border-color: rgba(192, 132, 252, 0.45) !important; }
-        body.dark-mode .bg-sky-100 { background-color: rgba(14, 165, 233, 0.24) !important; border-color: rgba(56, 189, 248, 0.45) !important; }
-        body.dark-mode .bg-slate-200 { background-color: rgba(100, 116, 139, 0.3) !important; border-color: rgba(148, 163, 184, 0.4) !important; }
+        body.dark-mode .bg-emerald-100,
+        body.dark-mode .bg-emerald-100\/40,
+        body.dark-mode .bg-emerald-100\/50,
+        body.dark-mode .bg-emerald-100\/60,
+        body.dark-mode .bg-emerald-100\/70,
+        body.dark-mode .bg-emerald-200,
+        body.dark-mode .bg-emerald-200\/60,
+        body.dark-mode .bg-emerald-200\/80,
+        body.dark-mode .bg-emerald-200\/90,
+        body.dark-mode .bg-teal-100,
+        body.dark-mode .bg-teal-100\/60,
+        body.dark-mode .bg-teal-100\/70,
+        body.dark-mode .bg-teal-200,
+        body.dark-mode .bg-teal-200\/60 { background-color: rgba(16, 185, 129, 0.24) !important; border-color: rgba(52, 211, 153, 0.42) !important; }
+        body.dark-mode .bg-indigo-100,
+        body.dark-mode .bg-indigo-200\/60 { background-color: rgba(99, 102, 241, 0.26) !important; border-color: rgba(129, 140, 248, 0.42) !important; }
+        body.dark-mode .bg-rose-100,
+        body.dark-mode .bg-rose-100\/40,
+        body.dark-mode .bg-rose-100\/50,
+        body.dark-mode .bg-rose-200,
+        body.dark-mode .bg-rose-200\/60,
+        body.dark-mode .bg-rose-200\/90 { background-color: rgba(244, 63, 94, 0.25) !important; border-color: rgba(251, 113, 133, 0.45) !important; }
+        body.dark-mode .bg-amber-100,
+        body.dark-mode .bg-amber-100\/40,
+        body.dark-mode .bg-amber-100\/50,
+        body.dark-mode .bg-amber-100\/60,
+        body.dark-mode .bg-amber-200,
+        body.dark-mode .bg-amber-200\/80 { background-color: rgba(245, 158, 11, 0.24) !important; border-color: rgba(251, 191, 36, 0.45) !important; }
+        body.dark-mode .bg-purple-100,
+        body.dark-mode .bg-purple-100\/70,
+        body.dark-mode .bg-purple-200,
+        body.dark-mode .bg-purple-200\/70,
+        body.dark-mode .bg-purple-200\/80 { background-color: rgba(168, 85, 247, 0.25) !important; border-color: rgba(192, 132, 252, 0.45) !important; }
+        body.dark-mode .bg-sky-100,
+        body.dark-mode .bg-sky-200,
+        body.dark-mode .bg-blue-100,
+        body.dark-mode .bg-blue-100\/70,
+        body.dark-mode .bg-blue-200,
+        body.dark-mode .bg-blue-200\/60 { background-color: rgba(14, 165, 233, 0.25) !important; border-color: rgba(56, 189, 248, 0.45) !important; }
+        body.dark-mode .bg-slate-200,
+        body.dark-mode .bg-slate-200\/70,
+        body.dark-mode .bg-slate-200\/80 { background-color: rgba(100, 116, 139, 0.32) !important; border-color: rgba(148, 163, 184, 0.4) !important; }
 
         /* Ô nhập liệu, dropdown, textarea trong Dark Mode */
         body.dark-mode input:not([type="checkbox"]):not([type="radio"]),

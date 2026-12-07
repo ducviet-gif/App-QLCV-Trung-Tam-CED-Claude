@@ -1165,11 +1165,22 @@ login() {
                         }
 
                         // 3. Các thuộc tính bộ lọc
+                        if (this.workFilter.excludeCancelled && t.status === 'Hủy') return false;
                         if (this.workFilter.quickBox && this.workFilter.quickBox !== 'all') {
                             const qb = this.workFilter.quickBox;
                             if (qb === 'overdue') {
                                 const isOvd = this.isTaskOverdue(t) || t.status === 'Chậm tiến độ' || (this.getSubtasks && this.getSubtasks(t.id).some(s => this.isTaskOverdue(s)));
                                 if (!isOvd) return false;
+                            } else if (qb === 'overdue_l1') {
+                                if (!(this.isTaskOverdue && this.isTaskOverdue(t))) return false;
+                            } else if (qb === 'key') {
+                                if (!(Number(t.weight) >= 4 || (t.workType && String(t.workType).includes('Cục')))) return false;
+                            } else if (qb === 'inter_dept') {
+                                if (!Array.isArray(t.collabDepartments) || t.collabDepartments.length === 0) return false;
+                            } else if (qb === 'critical') {
+                                if (t.status === 'Đã hoàn thành' || t.status === 'Tạm dừng' || t.status === 'Hủy') return false;
+                                const isCrit = (this.isTaskOverdue && this.isTaskOverdue(t)) || Number(t.weight) >= 4 || (t.issues && String(t.issues).trim() !== '');
+                                if (!isCrit) return false;
                             } else if (qb === 'dueSoon') {
                                 const isDs = this.isTaskDueSoon(t) || (this.getSubtasks && this.getSubtasks(t.id).some(s => this.isTaskDueSoon(s)));
                                 if (!isDs) return false;
@@ -1185,7 +1196,14 @@ login() {
                         if (this.workFilter.onlyWatched && !this.isTaskWatched(t)) return false;
                         if (this.workFilter.weightFilter !== 'all' && Number(t.weight) !== Number(this.workFilter.weightFilter)) return false;
                         if (this.workFilter.status !== 'all' && t.status !== this.workFilter.status) return false;
-                        if (this.workFilter.department !== 'all' && (t.department || '').trim().toLowerCase() !== this.workFilter.department.trim().toLowerCase()) return false;
+                        if (this.workFilter.department !== 'all') {
+                            const targetDeptLower = this.workFilter.department.trim().toLowerCase();
+                            const hostMatch = (t.department || '').trim().toLowerCase() === targetDeptLower;
+                            const collabMatch = !!this.workFilter.dashboardDeptIncludeCollab &&
+                                Array.isArray(t.collabDepartments) &&
+                                t.collabDepartments.some(cd => String(cd || '').trim().toLowerCase() === targetDeptLower);
+                            if (!hostMatch && !collabMatch) return false;
+                        }
                         if (this.workFilter.workType !== 'all' && (t.workType || '').trim().toLowerCase() !== this.workFilter.workType.trim().toLowerCase()) return false;
                         if (this.workFilter.person !== 'all') {
                             const p = this.workFilter.person.toLowerCase();
@@ -1193,7 +1211,10 @@ login() {
                             if (!hasPerson) return false;
                         }
 
-                        // 4. Lọc theo thời gian: Năm, Tháng, Tuần
+                        // 4. Lọc theo thời gian: Kỳ Điều hành (nếu nhảy từ Dashboard), Năm, Tháng, Tuần
+                        if (this.workFilter.dashboardPeriod && this.workFilter.dashboardPeriod !== 'all' && typeof this.matchesDashboardPeriod === 'function') {
+                            if (!this.matchesDashboardPeriod(t, this.workFilter.dashboardPeriod, this.workFilter.dashboardYear)) return false;
+                        }
                         if (this.workFilter.year !== 'all') {
                             const info = this.parseTaskDate(t);
                             if (info.year !== parseInt(this.workFilter.year)) return false;
@@ -2354,7 +2375,7 @@ login() {
                 },
 
                 resetWorkFilter() {
-                    this.workFilter = { search: '', deadlineFilter: 'all', levelFilter: 'all', coordRole: 'all', hideCompleted: true, onlyWatched: false, weightFilter: 'all', department: 'all', workType: 'all', year: 'all', month: 'all', week: 'all', person: 'all', status: 'all', quickBox: 'all' };
+                    this.workFilter = { search: '', deadlineFilter: 'all', levelFilter: 'all', coordRole: 'all', hideCompleted: true, onlyWatched: false, weightFilter: 'all', department: 'all', workType: 'all', year: 'all', month: 'all', week: 'all', person: 'all', status: 'all', quickBox: 'all', dashboardPeriod: 'all', dashboardYear: '', dashboardDeptIncludeCollab: false, excludeCancelled: false, dashboardBannerLabel: '' };
                     this.workPagination.currentPage = 1;
                 },
 
@@ -2497,15 +2518,31 @@ login() {
                     this.renderCharts();
                 },
 
-                getScopedTasks() {
-                    let source = (this.statsScope === 'general' ? this.visibleWorkTasks : this.currentUserTasks).filter(t => t.status !== 'Hủy');
-                    if (this.statsScope === 'general' && Array.isArray(this.statsAllowedDepartments)) {
-                        const allowedLower = this.statsAllowedDepartments.map(d => String(d || '').trim().toLowerCase());
-                        source = source.filter(t => allowedLower.includes(String(t.department || '').trim().toLowerCase()));
+                getStatsSourceTasks() {
+                    let source = [];
+                    if (this.statsScope === 'general') {
+                        // Tab 3 Báo cáo chung: lấy đầy đủ cả Nhiệm vụ Cấp 1 & Cấp 2 của các phòng trong phạm vi được phép xem báo cáo
+                        // (Admin, Giám đốc, TP Hành chính / Chánh VP, người bật viewAllCenter: toàn bộ phòng ban;
+                        //  Phó Giám đốc: các phòng phụ trách; các phòng khác: chính phòng mình)
+                        const allowedLower = Array.isArray(this.statsAllowedDepartments)
+                            ? this.statsAllowedDepartments.map(d => String(d || '').trim().toLowerCase()).filter(Boolean)
+                            : [];
+                        source = (this.workTasks || []).filter(t => {
+                            if (!t || t.status === 'Hủy') return false;
+                            const hostDept = (this.getHostDeptForTask ? this.getHostDeptForTask(t) : String(t.department || '').trim()).toLowerCase();
+                            return allowedLower.includes(hostDept);
+                        });
+                    } else {
+                        source = (this.currentUserTasks || []).filter(t => t && t.status !== 'Hủy');
                     }
                     if (this.statsOnlyLevel1) {
                         source = source.filter(t => !t.parentId);
                     }
+                    return source;
+                },
+
+                getScopedTasks() {
+                    const source = this.getStatsSourceTasks();
                     const selYear = parseInt(this.statsSelectedYear) || 2026;
                     const selMonth = parseInt(this.statsSelectedMonth) || 10;
                     const selQuarter = parseInt(this.statsSelectedQuarter) || 4;
@@ -2557,43 +2594,89 @@ login() {
                     }
                 },
 
-                getScopedFilteredMetricTasks() {
-                    const tasks = this.getScopedTasks();
-                    let result = tasks;
+                shouldHideLevel2ListInStats(user) {
+                    const u = user || this.currentUser;
+                    if (!u) return false;
+                    if (this.isAdmin(u)) return false;
+                    if (this.statsScope !== 'general') return false;
+                    return this.isDirectorate(u) || this.isChiefOfOffice(u) || u.viewAllCenter === true;
+                },
 
+                getLevel2StatsNoteForParent(parentTaskId) {
+                    if (!parentTaskId || this.statsOnlyLevel1) return null;
+                    const pid = String(parentTaskId);
+                    const children = this.getScopedTasks().filter(t => String(t.parentId || '') === pid);
+                    if (children.length === 0) return null;
+                    let done = 0, overdue = 0, inProgress = 0;
+                    children.forEach(c => {
+                        if (c.status === 'Đã hoàn thành') done++;
+                        else if (this.isTaskOverdue ? this.isTaskOverdue(c) : c.status === 'Chậm tiến độ') overdue++;
+                        else inProgress++;
+                    });
+                    const parts = [];
+                    if (done > 0) parts.push(done + ' HT');
+                    if (inProgress > 0) parts.push(inProgress + ' đang làm');
+                    if (overdue > 0) parts.push(overdue + ' quá hạn');
+                    return {
+                        total: children.length,
+                        done,
+                        inProgress,
+                        overdue,
+                        text: '+' + children.length + ' việc Cấp 2' + (parts.length > 0 ? ' (' + parts.join(' • ') + ')' : '')
+                    };
+                },
+
+                getScopedMetricRawTasks() {
+                    const tasks = this.getScopedTasks();
                     switch (this.selectedMetric) {
                         case 'completed':
-                            result = tasks.filter(t => t.status === 'Đã hoàn thành');
-                            break;
+                            return tasks.filter(t => t.status === 'Đã hoàn thành');
                         case 'inProgress':
-                            result = tasks.filter(t => t.status === 'Đang thực hiện');
-                            break;
+                            return tasks.filter(t => t.status === 'Đang thực hiện');
                         case 'overdue':
-                            result = tasks.filter(t => this.isTaskOverdue ? this.isTaskOverdue(t) : t.status === 'Chậm tiến độ');
-                            break;
+                            return tasks.filter(t => this.isTaskOverdue ? this.isTaskOverdue(t) : t.status === 'Chậm tiến độ');
                         case 'issues':
-                            result = tasks.filter(t => t.issues && String(t.issues).trim() !== '');
-                            break;
+                            return tasks.filter(t => t.issues && String(t.issues).trim() !== '');
                         case 'highlight':
-                            result = tasks.filter(t => t.workType === 'Nhiệm vụ Cục');
-                            break;
+                            return tasks.filter(t => t.workType === 'Nhiệm vụ Cục');
                         default:
-                            result = tasks;
-                            break;
+                            return tasks;
+                    }
+                },
+
+                getScopedMetricSummary() {
+                    const raw = this.getScopedMetricRawTasks();
+                    const hideL2 = this.shouldHideLevel2ListInStats();
+                    const hiddenL2Count = hideL2 ? raw.filter(t => !!t.parentId).length : 0;
+                    return {
+                        totalCount: raw.length,
+                        hiddenL2Count: hiddenL2Count,
+                        visibleBaseCount: raw.length - hiddenL2Count
+                    };
+                },
+
+                getScopedFilteredMetricTasks() {
+                    let result = this.getScopedMetricRawTasks();
+
+                    // Giám đốc, Phó Giám đốc, TP Hành chính / Chánh VP, người theo dõi toàn TT:
+                    // Không hiển thị danh sách/tên nhiệm vụ Cấp 2 (chỉ tính số liệu tổng hợp & gắn ghi chú số lượng Cấp 2 ở mỗi Cấp 1)
+                    if (this.shouldHideLevel2ListInStats()) {
+                        result = result.filter(t => !t.parentId);
                     }
 
                     if (this.statsSearchQuery && this.statsSearchQuery.trim()) {
                         const q = this.statsSearchQuery.trim().toLowerCase();
-                        result = result.filter(t => 
-                            String(t.title || '').toLowerCase().includes(q) ||
-                            String(t.lead || '').toLowerCase().includes(q) ||
-                            String(t.collab || '').toLowerCase().includes(q) ||
-                            String(t.department || '').toLowerCase().includes(q) ||
-                            String(t.result || '').toLowerCase().includes(q) ||
-                            String(t.product || '').toLowerCase().includes(q) ||
-                            String(t.issues || '').toLowerCase().includes(q) ||
-                            String(t.solution || '').toLowerCase().includes(q)
-                        );
+                        result = result.filter(t => {
+                            const hostDept = this.getHostDeptForTask ? this.getHostDeptForTask(t) : (t.department || '');
+                            return String(t.title || '').toLowerCase().includes(q) ||
+                                String(t.lead || '').toLowerCase().includes(q) ||
+                                String(t.collab || '').toLowerCase().includes(q) ||
+                                String(hostDept || '').toLowerCase().includes(q) ||
+                                String(t.result || '').toLowerCase().includes(q) ||
+                                String(t.product || '').toLowerCase().includes(q) ||
+                                String(t.issues || '').toLowerCase().includes(q) ||
+                                String(t.solution || '').toLowerCase().includes(q);
+                        });
                     }
 
                     return result;
@@ -2614,7 +2697,10 @@ login() {
                     const tasks = this.getScopedTasks();
                     const filterDeptLower = String(this.statsStaffDeptFilter || 'all').trim().toLowerCase();
                     if (filterDeptLower === 'all') return tasks;
-                    return tasks.filter(t => String(t.department || '').trim().toLowerCase() === filterDeptLower);
+                    return tasks.filter(t => {
+                        const hostDept = (this.getHostDeptForTask ? this.getHostDeptForTask(t) : String(t.department || '').trim()).toLowerCase();
+                        return hostDept === filterDeptLower;
+                    });
                 },
 
                 getScopedStaffStatistics() {
@@ -2722,14 +2808,7 @@ login() {
                     const monthlyInProgress = new Array(12).fill(0);
                     const monthlyOverdue = new Array(12).fill(0);
 
-                    let tasksToAnalyze = (this.statsScope === 'general' ? this.visibleWorkTasks : this.currentUserTasks).filter(t => t.status !== 'Hủy');
-                    if (this.statsScope === 'general' && Array.isArray(this.statsAllowedDepartments)) {
-                        const allowedLower = this.statsAllowedDepartments.map(d => String(d || '').trim().toLowerCase());
-                        tasksToAnalyze = tasksToAnalyze.filter(t => allowedLower.includes(String(t.department || '').trim().toLowerCase()));
-                    }
-                    if (this.statsOnlyLevel1) {
-                        tasksToAnalyze = tasksToAnalyze.filter(t => !t.parentId);
-                    }
+                    const tasksToAnalyze = this.getStatsSourceTasks();
 
                     tasksToAnalyze.forEach(t => {
                         const info = this.parseTaskDate(t);
@@ -2765,6 +2844,10 @@ login() {
                                 try { window._cedCharts.monthYear.destroy(); } catch(e) {}
                                 window._cedCharts.monthYear = null;
                             }
+                            const isDark = !!this.isDarkMode;
+                            const chartText = isDark ? '#cbd5e1' : '#334155';
+                            const chartGrid = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.25)';
+
                             window._cedCharts.monthYear = new Chart(ctx1, {
                                 type: 'bar',
                                 data: {
@@ -2788,10 +2871,11 @@ login() {
                                     responsive: true,
                                     maintainAspectRatio: false,
                                     plugins: {
-                                        legend: { position: 'top', labels: { font: { size: 11, weight: 'bold' } } }
+                                        legend: { position: 'top', labels: { color: chartText, font: { size: 11, weight: 'bold' } } }
                                     },
                                     scales: {
-                                        y: { beginAtZero: true, ticks: { precision: 0 } }
+                                        x: { grid: { color: chartGrid }, ticks: { color: chartText } },
+                                        y: { beginAtZero: true, grid: { color: chartGrid }, ticks: { precision: 0, color: chartText } }
                                     }
                                 }
                             });
@@ -2808,6 +2892,10 @@ login() {
                                 try { window._cedCharts.statusByMonth.destroy(); } catch(e) {}
                                 window._cedCharts.statusByMonth = null;
                             }
+                            const isDark = !!this.isDarkMode;
+                            const chartText = isDark ? '#cbd5e1' : '#334155';
+                            const chartGrid = isDark ? 'rgba(148, 163, 184, 0.16)' : 'rgba(148, 163, 184, 0.25)';
+
                             window._cedCharts.statusByMonth = new Chart(ctx2, {
                                 type: 'bar',
                                 data: {
@@ -2822,11 +2910,11 @@ login() {
                                     responsive: true,
                                     maintainAspectRatio: false,
                                     plugins: {
-                                        legend: { position: 'top', labels: { font: { size: 11, weight: 'bold' } } }
+                                        legend: { position: 'top', labels: { color: chartText, font: { size: 11, weight: 'bold' } } }
                                     },
                                     scales: {
-                                        x: { stacked: true },
-                                        y: { stacked: true, beginAtZero: true, ticks: { precision: 0 } }
+                                        x: { stacked: true, grid: { color: chartGrid }, ticks: { color: chartText } },
+                                        y: { stacked: true, beginAtZero: true, grid: { color: chartGrid }, ticks: { precision: 0, color: chartText } }
                                     }
                                 }
                             });
