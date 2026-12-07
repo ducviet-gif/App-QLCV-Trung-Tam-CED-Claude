@@ -150,18 +150,22 @@ function getTsContractsSheet_(ss) {
     s.setFrozenRows(1);
 
     if (typeof TS_SEED_DATA !== 'undefined' && TS_SEED_DATA.contractProgress) {
-      const rows = TS_SEED_DATA.contractProgress.map(c => [
-        c.id, c.stt, c.schoolCode, c.schoolName, c.groupType, c.compositeNote,
-        c.paidWishes, c.amountTT, c.amountVT, c.isUnder1M ? 'TRUE' : 'FALSE',
-        c.address, c.mst, c.stk,
-        c.htName, c.htPhone, c.htEmail,
-        c.hpName, c.hpPhone, c.hpEmail,
-        c.tpName, c.tpPhone, c.tpEmail,
-        c.cbName, c.cbPhone, c.cbEmail,
-        c.hdSendDate, c.hdStatus, c.hdNote, c.hdHardSent, c.hdHardReceived, c.hdFeedback,
-        c.plStatus, c.tlSendDate, c.tlStatus, c.tlHardReceived,
-        c.bkHanded ? 'TRUE' : 'FALSE', c.bkSets, c.bkNote, Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss'), 'System'
-      ]);
+      // Ghép giá trị theo đúng tên cột (đủ toàn bộ tiêu đề), không phụ thuộc vị trí
+      const nowSeed = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
+      const rows = TS_SEED_DATA.contractProgress.map(c => headers.map(h => {
+        if (h === 'updatedAt') return nowSeed;
+        if (h === 'updatedBy') return 'System';
+        if (h === 'year') return Number(c.year) || 2026;
+        if (h === 'isUnder1M' || h === 'bkHanded' || h === 'isComposite') return c[h] ? 'TRUE' : 'FALSE';
+        if (h === 'progressHistory' || h === 'childSchoolCodes') {
+          const v = c[h];
+          if (Array.isArray(v)) return JSON.stringify(v);
+          return (typeof v === 'string' && v) ? v : '[]';
+        }
+        if (h === 'compositeType') return c[h] || 'INDEPENDENT';
+        const v = c[h];
+        return (v === undefined || v === null) ? '' : v;
+      }));
       if (rows.length > 0) {
         s.getRange(2, 1, rows.length, headers.length).setValues(rows);
       }
@@ -383,6 +387,10 @@ function buildRawAppData_() {
     const systemActionLogs = [];
     if (histSheet && histSheet.getLastRow() > 1) {
       const histRows = histSheet.getDataRange().getValues();
+      const taskById = {};
+      tasks.forEach(t => { taskById[String(t.id)] = t; });
+      const LOG_LIMIT = 1000; // Nhật ký hệ thống chỉ gửi 1.000 dòng gần nhất; lịch sử từng nhiệm vụ vẫn đầy đủ
+      const logStartIdx = Math.max(1, histRows.length - LOG_LIMIT);
       for (let i = 1; i < histRows.length; i++) {
         const hRow = histRows[i];
         const idVal = String(hRow[0] || '');
@@ -400,7 +408,7 @@ function buildRawAppData_() {
 
         // Tự động nhận diện module nếu dòng cũ chưa có cột module
         if (!moduleName) {
-          if (tasks.some(t => String(t.id) === tId)) {
+          if (taskById[tId]) {
             moduleName = 'Quản lý nhiệm vụ';
           } else if (tId.startsWith('PRJ_') || action.toUpperCase().includes('DỰ ÁN') || action.toUpperCase().includes('GÓI THẦU') || action.toUpperCase().includes('BƯỚC')) {
             moduleName = 'Dự án CNTT';
@@ -425,9 +433,9 @@ function buildRawAppData_() {
           module: moduleName
         };
 
-        systemActionLogs.unshift(logEntry);
+        if (i >= logStartIdx) systemActionLogs.unshift(logEntry);
 
-        const matchedTask = tasks.find(t => String(t.id) === tId);
+        const matchedTask = taskById[tId];
         if (matchedTask) {
           matchedTask.history.unshift(logEntry);
         }
@@ -646,15 +654,7 @@ function buildRawAppData_() {
           cSign = '';
         }
 
-        if (cVal === 0) {
-          for (let colIdx = 0; colIdx < cr.length; colIdx++) {
-            const vNum = Number(cr[colIdx]);
-            if (!isNaN(vNum) && vNum >= 100000) {
-              cVal = vNum;
-              break;
-            }
-          }
-        }
+        // Giá trị hợp đồng bằng 0 được giữ nguyên là 0 (không tự lấy một con số bất kỳ trong dòng)
 
         contracts.push({
           id: cid,
@@ -786,10 +786,14 @@ function buildRawAppData_() {
           obj.isUnder1M = String(obj.isUnder1M).toUpperCase() === 'TRUE' || obj.isUnder1M === true;
           obj.bkHanded = String(obj.bkHanded).toUpperCase() === 'TRUE' || obj.bkHanded === true || String(obj.bkHanded).toLowerCase() === 'đã giao';
           obj.vtHanded = String(obj.vtHanded).toUpperCase() === 'TRUE' || obj.vtHanded === true || String(obj.vtHanded).toLowerCase() === 'đã giao' || obj.bkHanded;
+          const rawHistory = obj.progressHistory;
           obj.progressHistory = [];
-          if (obj.progressHistory && String(obj.progressHistory).trim() !== '') {
+          if (Array.isArray(rawHistory)) {
+            obj.progressHistory = rawHistory;
+          } else if (rawHistory && String(rawHistory).trim() !== '') {
             try {
-              obj.progressHistory = typeof obj.progressHistory === 'string' ? JSON.parse(obj.progressHistory) : obj.progressHistory;
+              const parsedHistory = JSON.parse(String(rawHistory));
+              obj.progressHistory = Array.isArray(parsedHistory) ? parsedHistory : [];
             } catch(e) { obj.progressHistory = []; }
           }
           var rawChildCodes = obj.childSchoolCodes;

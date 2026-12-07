@@ -317,6 +317,7 @@ function logout(token) {
 /** Người dùng tự đổi mật khẩu: bắt buộc nhập đúng mật khẩu cũ. */
 function changePassword(token, oldPassword, newPassword) {
   const user = requireUser_(token);
+  acquireWriteLock_();
   const errMsg = validateNewPassword_(newPassword);
   if (errMsg) return { success: false, message: errMsg };
   if (String(oldPassword || '').trim() === String(newPassword || '').trim()) {
@@ -346,6 +347,7 @@ function changePassword(token, oldPassword, newPassword) {
 function adminResetPassword(token, userId, newPassword) {
   const admin = requireUser_(token);
   requireAdmin_(admin, 'đặt lại mật khẩu');
+  acquireWriteLock_();
   const p = String(newPassword === undefined || newPassword === null ? '' : newPassword).trim();
   if (!p) return { success: false, message: 'Vui lòng nhập mật khẩu mới!' };
 
@@ -515,4 +517,23 @@ function scopeAppDataForUser_(raw, user) {
     config: raw.config,
     currentUser: user
   };
+}
+
+/* ===================== KHÓA GHI DỮ LIỆU ===================== */
+
+/**
+ * Khóa ghi dùng chung toàn hệ thống: mỗi lúc chỉ một thao tác ghi xuống Google Sheet,
+ * tránh hai người lưu cùng lúc ghi đè / lệch dòng của nhau. Apps Script tự nhả khóa khi lệnh gọi kết thúc.
+ */
+function acquireWriteLock_() {
+  const lock = LockService.getScriptLock();
+  if (!lock.tryLock(30000)) {
+    throw new Error('Hệ thống đang bận xử lý thao tác của người khác. Vui lòng thử lại sau ít giây!');
+  }
+  return lock;
+}
+
+/** Mã định danh không trùng: thời điểm + chuỗi ngẫu nhiên. */
+function newUniqueId_(prefix) {
+  return String(prefix || '') + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
 }

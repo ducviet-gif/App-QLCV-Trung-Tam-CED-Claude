@@ -2,9 +2,58 @@
  * EnrollmentService.js - Phục vụ toàn bộ nghiệp vụ Module Quản Lý Hợp Đồng Tuyển Sinh
  */
 
+/* ===================== HÀM DÙNG CHUNG (NỘI BỘ) ===================== */
+
+/** Giá trị ghi xuống ô: mảng/đối tượng -> JSON, boolean -> TRUE/FALSE. */
+function tsCellValue_(val) {
+  if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
+  if (val === undefined || val === null) return '';
+  if (Array.isArray(val) || (typeof val === 'object' && !(val instanceof Date))) {
+    try { return JSON.stringify(val); } catch(e) { return ''; }
+  }
+  return val;
+}
+
+function tsRowYear_(row, yearIdx) {
+  if (yearIdx < 0) return 2026;
+  return Number(row[yearIdx]) || 2026;
+}
+
+/**
+ * Tìm dòng hợp đồng tuyển sinh: khớp theo id + năm, hoặc theo mã trường + năm.
+ * KHÔNG BAO GIỜ khớp theo mã trường giữa các năm khác nhau. Trả về số dòng (1-based) hoặc -1.
+ */
+function findTsContractRow_(data, headers, id, schoolCode, year) {
+  const idIdx = headers.indexOf('id') >= 0 ? headers.indexOf('id') : 0;
+  const scIdx = headers.indexOf('schoolCode') >= 0 ? headers.indexOf('schoolCode') : 2;
+  const yIdx = headers.indexOf('year');
+  const y = Number(year) || 2026;
+  const idStr = String(id === undefined || id === null ? '' : id).trim();
+  if (idStr) {
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][idIdx]).trim() === idStr && tsRowYear_(data[i], yIdx) === y) return i + 1;
+    }
+  }
+  const sc = String(schoolCode || '').trim().toUpperCase();
+  if (sc) {
+    for (let i = 1; i < data.length; i++) {
+      if (String(data[i][scIdx]).trim().toUpperCase() === sc && tsRowYear_(data[i], yIdx) === y) return i + 1;
+    }
+  }
+  return -1;
+}
+
+function clearTsCaches_() {
+  try {
+    clearAppCache_('TS_ENROLLMENT_DATA');
+    clearAppCache_('ALL_APP_DATA');
+  } catch(e) {}
+}
+
 function saveTsContractToSheet(token, contractData, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
+  acquireWriteLock_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const s = getTsContractsSheet_(ss);
@@ -27,15 +76,10 @@ function saveTsContractToSheet(token, contractData, _clientUser) {
       headers.push('compositeType');
     }
 
-    let rowIndex = -1;
-    for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]).trim() === String(contractData.id).trim() || 
-          String(data[i][2]).trim() === String(contractData.schoolCode).trim()) {
-        rowIndex = i + 1;
-        break;
-      }
-    }
-    
+    contractData.year = Number(contractData.year) || 2026;
+    const rowIndex = findTsContractRow_(data, headers, contractData.id, contractData.schoolCode, contractData.year);
+    if (!contractData.id) contractData.id = 'HD_' + String(contractData.schoolCode || '').trim() + '_' + contractData.year;
+
     if (contractData.progressHistory && typeof contractData.progressHistory !== 'string') {
       try {
         contractData.progressHistory = JSON.stringify(contractData.progressHistory);
@@ -74,18 +118,15 @@ function saveTsContractToSheet(token, contractData, _clientUser) {
     contractData.year = Number(contractData.year) || 2026;
     contractData.updatedAt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     contractData.updatedBy = (currentUser && currentUser.name) ? currentUser.name : 'System';
-    
-    const rowValues = headers.map(h => {
-      let val = contractData[h];
-      if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-      return val !== undefined && val !== null ? val : '';
-    });
-    
+
+    const rowValues = headers.map(h => tsCellValue_(contractData[h]));
+
     if (rowIndex > 0) {
       s.getRange(rowIndex, 1, 1, headers.length).setValues([rowValues]);
     } else {
       s.appendRow(rowValues);
     }
+    clearTsCaches_();
 
     // Ghi nhật ký thao tác vào Lịch sử hệ thống
     try {
@@ -113,7 +154,7 @@ function saveTsContractToSheet(token, contractData, _clientUser) {
         const wHeaders = wData[0].map(h => String(h).trim());
         const scIdx = wHeaders.indexOf('schoolCode');
         const pcIdx = wHeaders.indexOf('parentCode');
-        
+
         if (scIdx >= 0 && pcIdx >= 0) {
           const parentCode = String(contractData.schoolCode || '').trim().toUpperCase();
           const childUpperSet = new Set(contractData.isComposite ? childCodesArr.map(c => String(c).trim().toUpperCase()) : []);
@@ -121,7 +162,7 @@ function saveTsContractToSheet(token, contractData, _clientUser) {
           for (let i = 1; i < wData.length; i++) {
             const sc = String(wData[i][scIdx] || '').trim().toUpperCase();
             const currentPc = String(wData[i][pcIdx] || '').trim().toUpperCase();
-            
+
             if (childUpperSet.has(sc)) {
               if (currentPc !== parentCode) {
                 wSheet.getRange(i + 1, pcIdx + 1).setValue(contractData.schoolCode);
@@ -149,6 +190,7 @@ function saveTsContractToSheet(token, contractData, _clientUser) {
 function saveTsWishToSheet(token, wishData, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
+  acquireWriteLock_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const s = getTsWishesSheet_(ss);
@@ -158,33 +200,35 @@ function saveTsWishToSheet(token, wishData, _clientUser) {
       s.getRange(1, headers.length + 1).setValue('year');
       headers.push('year');
     }
+    wishData.year = Number(wishData.year) || 2026;
+    const wIdIdx = headers.indexOf('id') >= 0 ? headers.indexOf('id') : 0;
+    const wScIdx = headers.indexOf('schoolCode') >= 0 ? headers.indexOf('schoolCode') : 1;
+    const wPcIdx = headers.indexOf('parentCode') >= 0 ? headers.indexOf('parentCode') : 4;
+    const wYIdx = headers.indexOf('year');
     let rowIndex = -1;
     for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]).trim() === String(wishData.id).trim() ||
-          (String(data[i][1]).trim() === String(wishData.schoolCode).trim() && String(data[i][4]).trim() === String(wishData.parentCode || '').trim())) {
+      if (tsRowYear_(data[i], wYIdx) !== wishData.year) continue;
+      if ((wishData.id && String(data[i][wIdIdx]).trim() === String(wishData.id).trim()) ||
+          (String(data[i][wScIdx]).trim() === String(wishData.schoolCode).trim() && String(data[i][wPcIdx]).trim() === String(wishData.parentCode || '').trim())) {
         rowIndex = i + 1;
         break;
       }
     }
-    
-    wishData.year = Number(wishData.year) || 2026;
+
     wishData.amountTT = Number(wishData.paidWishes || 0) * Number(wishData.rateTT || 3100);
     wishData.amountVT = Number(wishData.paidWishes || 0) * Number(wishData.rateVT || 1025);
     wishData.isUnder1M = wishData.amountTT < 1000000;
     wishData.updatedAt = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     wishData.updatedBy = (currentUser && currentUser.name) ? currentUser.name : 'System';
 
-    const rowValues = headers.map(h => {
-      let val = wishData[h];
-      if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-      return val !== undefined && val !== null ? val : '';
-    });
-    
+    const rowValues = headers.map(h => tsCellValue_(wishData[h]));
+
     if (rowIndex > 0) {
       s.getRange(rowIndex, 1, 1, headers.length).setValues([rowValues]);
     } else {
       s.appendRow(rowValues);
     }
+    clearTsCaches_();
     return { success: true, wish: wishData };
   } catch (err) {
     return { success: false, error: err.toString() };
@@ -197,33 +241,30 @@ function saveTsWishToSheet(token, wishData, _clientUser) {
 function batchUpdateTsContractsInSheet(token, contractsList, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
+  acquireWriteLock_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const s = getTsContractsSheet_(ss);
     const data = s.getDataRange().getValues();
     const headers = data[0].map(h => String(h).trim());
-    const idMap = {};
-    for (let i = 1; i < data.length; i++) {
-      idMap[String(data[i][0]).trim()] = i + 1;
-    }
-    
     const nowStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
     const uName = (currentUser && currentUser.name) ? currentUser.name : 'System';
+    let count = 0;
 
-    contractsList.forEach(c => {
-      const rIdx = idMap[String(c.id).trim()];
-      if (rIdx) {
+    (Array.isArray(contractsList) ? contractsList : []).forEach(c => {
+      if (!c) return;
+      c.year = Number(c.year) || 2026;
+      const rIdx = findTsContractRow_(data, headers, c.id, c.schoolCode, c.year);
+      if (rIdx > 0) {
         c.updatedAt = nowStr;
         c.updatedBy = uName;
-        const rowVals = headers.map(h => {
-          let val = c[h];
-          if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-          return val !== undefined && val !== null ? val : '';
-        });
+        const rowVals = headers.map(h => tsCellValue_(c[h]));
         s.getRange(rIdx, 1, 1, headers.length).setValues([rowVals]);
+        count++;
       }
     });
-    return { success: true };
+    clearTsCaches_();
+    return { success: true, count: count };
   } catch (err) {
     return { success: false, error: err.toString() };
   }
@@ -232,19 +273,28 @@ function batchUpdateTsContractsInSheet(token, contractsList, _clientUser) {
 /**
  * Xóa một trường khỏi danh mục hợp đồng tuyển sinh
  */
-function deleteTsContractFromSheet(token, contractId, _clientUser) {
+function deleteTsContractFromSheet(token, contractId, year) {
   const currentUser = requireUser_(token);
   requireAdmin_(currentUser, 'xóa trường khỏi danh mục hợp đồng tuyển sinh');
+  acquireWriteLock_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     const s = getTsContractsSheet_(ss);
     const data = s.getDataRange().getValues();
+    const headers = data[0].map(h => String(h).trim());
+    const idIdx = headers.indexOf('id') >= 0 ? headers.indexOf('id') : 0;
+    const yIdx = headers.indexOf('year');
+    const idStr = String(contractId === undefined || contractId === null ? '' : contractId).trim();
+    const yNum = (typeof year === 'number' || (typeof year === 'string' && year.trim() !== '')) ? (Number(year) || null) : null;
+    if (!idStr) return { success: false, error: 'Thiếu mã bản ghi cần xóa' };
     for (let i = 1; i < data.length; i++) {
-      if (String(data[i][0]).trim() === String(contractId).trim() || 
-          String(data[i][2]).trim() === String(contractId).trim()) {
-        s.deleteRow(i + 1);
-        return { success: true };
-      }
+      if (String(data[i][idIdx]).trim() !== idStr) continue;
+      if (yNum !== null && tsRowYear_(data[i], yIdx) !== yNum) continue;
+      const info = String(data[i][headers.indexOf('schoolCode') >= 0 ? headers.indexOf('schoolCode') : 2] || '') + ' (' + tsRowYear_(data[i], yIdx) + ')';
+      s.deleteRow(i + 1);
+      clearTsCaches_();
+      try { logSystemAction_('Hợp đồng tuyển sinh', idStr, 'Xóa trường khỏi danh mục', info, currentUser); } catch(e) {}
+      return { success: true };
     }
     return { success: false, error: 'Không tìm thấy trường cần xóa' };
   } catch (err) {
@@ -285,16 +335,16 @@ function fetchEnrollmentData_() {
           }
           obj[h] = val;
         });
-        if (r[15]) {
-          try { obj.progressHistory = JSON.parse(r[15]); } catch(e) { obj.progressHistory = []; }
-        } else {
-          obj.progressHistory = [];
-        }
-        if (r[16]) {
-          try { obj.childSchoolCodes = JSON.parse(r[16]); } catch(e) { obj.childSchoolCodes = []; }
-        } else {
-          obj.childSchoolCodes = [];
-        }
+        // Đọc theo TÊN CỘT (không theo vị trí cố định)
+        const parseJsonArray = function(v, splitComma) {
+          if (Array.isArray(v)) return v;
+          const sv = String(v === undefined || v === null ? '' : v).trim();
+          if (!sv) return [];
+          try { const p = JSON.parse(sv); return Array.isArray(p) ? p : []; }
+          catch(e) { return splitComma ? sv.split(',').map(function(x) { return x.trim(); }).filter(Boolean) : []; }
+        };
+        obj.progressHistory = parseJsonArray(obj.progressHistory, false);
+        obj.childSchoolCodes = parseJsonArray(obj.childSchoolCodes, true);
         if (obj.schoolCode === 'D83') {
           obj.schoolCode = 'E27';
           obj.schoolName = 'TRƯỜNG CAO ĐẲNG Y TẾ THANH HÓA';
@@ -392,6 +442,7 @@ function fetchEnrollmentData_() {
 function batchImportTsYearData(token, year, contractsList, wishesList, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
+  acquireWriteLock_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     year = Number(year) || 2026;
@@ -416,11 +467,9 @@ function batchImportTsYearData(token, year, contractsList, wishesList, _clientUs
         c.updatedAt = nowStr;
         c.updatedBy = uName;
         return cHeaders.map(h => {
-          let val = c[h];
-          if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-          if (h === 'progressHistory' && typeof val !== 'string') return JSON.stringify(val || []);
-          if (h === 'childSchoolCodes' && typeof val !== 'string') return JSON.stringify(val || []);
-          return val !== undefined && val !== null ? val : '';
+          const val = c[h];
+          if ((h === 'progressHistory' || h === 'childSchoolCodes') && (val === undefined || val === null || val === '')) return '[]';
+          return tsCellValue_(val);
         });
       });
 
@@ -444,11 +493,7 @@ function batchImportTsYearData(token, year, contractsList, wishesList, _clientUs
         w.year = year;
         w.updatedAt = nowStr;
         w.updatedBy = uName;
-        return wHeaders.map(h => {
-          let val = w[h];
-          if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-          return val !== undefined && val !== null ? val : '';
-        });
+        return wHeaders.map(h => tsCellValue_(w[h]));
       });
 
       if (rowsToAppend.length > 0) {
@@ -457,9 +502,7 @@ function batchImportTsYearData(token, year, contractsList, wishesList, _clientUs
       }
     }
 
-    if (typeof clearAppCache_ === 'function') {
-      clearAppCache_();
-    }
+    clearTsCaches_();
 
     return { success: true, countContracts: countContracts, countWishes: countWishes };
   } catch (err) {
@@ -474,6 +517,7 @@ function batchImportTsYearData(token, year, contractsList, wishesList, _clientUs
 function batchSaveTsContractsToSheet(token, contractsList, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'enrollment', 'HĐ Tuyển sinh');
+  acquireWriteLock_();
   try {
     if (!contractsList || !Array.isArray(contractsList) || contractsList.length === 0) {
       return { success: true, count: 0 };
@@ -485,14 +529,6 @@ function batchSaveTsContractsToSheet(token, contractsList, _clientUser) {
     if (!headers.includes('year')) {
       s.getRange(1, headers.length + 1).setValue('year');
       headers.push('year');
-    }
-
-    const rowMap = {};
-    for (let i = 1; i < data.length; i++) {
-      const id = String(data[i][0]).trim();
-      const code = String(data[i][2]).trim();
-      if (id) rowMap[id] = i + 1;
-      if (code) rowMap[code] = i + 1;
     }
 
     const timeStr = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd HH:mm:ss');
@@ -508,23 +544,18 @@ function batchSaveTsContractsToSheet(token, contractsList, _clientUser) {
       contractData.updatedAt = timeStr;
       contractData.updatedBy = uName;
 
-      const rowIndex = rowMap[contractData.id] || rowMap[contractData.schoolCode] || -1;
-      const rowValues = headers.map(h => {
-        let val = contractData[h];
-        if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
-        return val !== undefined && val !== null ? val : '';
-      });
+      const rowIndex = findTsContractRow_(data, headers, contractData.id, contractData.schoolCode, contractData.year);
+      const rowValues = headers.map(h => tsCellValue_(contractData[h]));
 
       if (rowIndex > 0) {
         s.getRange(rowIndex, 1, 1, headers.length).setValues([rowValues]);
       } else {
         s.appendRow(rowValues);
+        data.push(rowValues);
       }
     });
 
-    if (typeof clearAppCache_ === 'function') {
-      clearAppCache_();
-    }
+    clearTsCaches_();
 
     return { success: true, count: contractsList.length };
   } catch(err) {

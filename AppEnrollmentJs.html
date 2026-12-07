@@ -1514,12 +1514,13 @@ formatNumber(val) {
                     }
 
                     const code = contract.schoolCode;
-                    this.tsContracts = (this.tsContracts || []).filter(c => c.id !== contract.id && c.schoolCode !== code);
-                    this.tsWishes = (this.tsWishes || []).filter(w => w.schoolCode !== code && w.parentCode !== code);
+                    this.tsContracts = (this.tsContracts || []).filter(c => c !== contract && !(c.id === contract.id && Number(c.year || 2026) === Number(contract.year || 2026)));
+                    const delYear = Number(contract.year || 2026);
+                    this.tsWishes = (this.tsWishes || []).filter(w => Number(w.year || 2026) !== delYear || (w.schoolCode !== code && w.parentCode !== code));
 
                     const self = this;
                     if (typeof google !== 'undefined' && google.script && google.script.run) {
-                        google.script.run.deleteTsContractFromSheet(contract.id || code, self.currentUser);
+                        google.script.run.deleteTsContractFromSheet(contract.id, contract.year || self.tsActiveYear);
                     }
 
                     this.triggerToast(`Đã xóa trường ${code} khỏi danh mục!`);

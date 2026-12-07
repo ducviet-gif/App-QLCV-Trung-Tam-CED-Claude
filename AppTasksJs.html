@@ -622,11 +622,16 @@ login() {
                 deleteContract(cid) {
                     if (!confirm('Xác nhận xóa hợp đồng này?')) return;
                     const self = this;
+                    const invCount = (self.invoicesList || []).filter(inv => String(inv.contract_id || '').trim() === String(cid).trim()).length;
+                    let invoiceMode = 'keep';
+                    if (invCount > 0) {
+                        invoiceMode = confirm('Hợp đồng này có ' + invCount + ' hóa đơn đi kèm.\n\n- Bấm OK để XÓA LUÔN ' + invCount + ' hóa đơn.\n- Bấm Cancel (Hủy) để GIỮ LẠI các hóa đơn.') ? 'delete' : 'keep';
+                    }
                     if (typeof google !== 'undefined' && google.script && google.script.run) {
                         google.script.run
                             .withSuccessHandler(() => self.loadDataFromSheets())
                             .withFailureHandler(err => alert('Lỗi xóa hợp đồng: ' + (err.message || err)))
-                            .deleteContractFromSheet(cid, self.currentUser);
+                            .deleteContractFromSheet(cid, invoiceMode);
                     }
                 },
 
@@ -2263,6 +2268,12 @@ login() {
                     if (this.editForm.product === undefined) this.editForm.product = '';
                     if (this.editForm.assignedBy === undefined) this.editForm.assignedBy = '';
                     if (!Array.isArray(this.editForm.collabDepartments)) this.editForm.collabDepartments = [];
+                    // Ảnh chụp dữ liệu lúc mở form: máy chủ dùng để phát hiện người khác vừa sửa cùng nhiệm vụ
+                    const orig = {};
+                    ['title', 'lead', 'collab', 'deadline', 'actualDate', 'priority', 'status', 'result', 'product', 'issues', 'solution'].forEach(k => {
+                        orig[k] = (task[k] === undefined || task[k] === null) ? '' : String(task[k]);
+                    });
+                    this.editForm._orig = orig;
                     this.showEditModal = true;
                 },
 

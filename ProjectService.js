@@ -47,6 +47,7 @@ function formatSheetHeader_(sheet, colCount) {
 function setupProjectDatabaseSheets(token, forceRecreate) {
   const currentUser = requireUser_(token);
   requireAdmin_(currentUser, 'khởi tạo / tạo lại cơ sở dữ liệu Dự án CNTT');
+  acquireWriteLock_();
   return setupProjectDatabaseSheets_(forceRecreate);
 }
 
@@ -511,6 +512,7 @@ function fetchProjectsData_() {
 function updateChecklistStepStatus(token, stepId, newStatus, generalNote, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!stepId) return { success: false, message: 'Thiếu ID bước công việc' };
 
@@ -554,7 +556,7 @@ function updateChecklistStepStatus(token, stepId, newStatus, generalNote, _clien
         if (itm) {
           if (newStatus !== undefined && newStatus !== null) itm.status = newStatus;
           if (generalNote !== undefined && generalNote !== null) itm.note = generalNote;
-          putAppCacheChunked('PROJECTS_DATA', cached);
+          clearAppCache_('PROJECTS_DATA');
     clearAppCache_('ALL_APP_DATA');
         }
       }
@@ -576,6 +578,7 @@ function updateChecklistStepStatus(token, stepId, newStatus, generalNote, _clien
 function saveProjectProperties(token, projectData) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!projectData || !projectData.code) {
       return { success: false, message: 'Thiếu thông tin mã dự án' };
@@ -598,7 +601,7 @@ function saveProjectProperties(token, projectData) {
         currentData.projects.push(projectData);
       }
       try {
-        putAppCacheChunked('PROJECTS_DATA', currentData);
+        clearAppCache_('PROJECTS_DATA');
     clearAppCache_('ALL_APP_DATA');
       } catch(e) {}
     }
@@ -677,6 +680,7 @@ function saveProjectProperties(token, projectData) {
 function saveChecklistStepToSheet(token, stepData, afterStepId, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     // Nếu currentUser truyền vào tham số thứ 2
     if (typeof afterStepId === 'object' && afterStepId !== null && !_clientUser) {
@@ -765,7 +769,7 @@ function saveChecklistStepToSheet(token, stepData, afterStepId, _clientUser) {
         } else {
           cached.checklist.push(stepData);
         }
-        putAppCacheChunked('PROJECTS_DATA', cached);
+        clearAppCache_('PROJECTS_DATA');
         clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {
@@ -790,6 +794,7 @@ function saveChecklistStepToSheet(token, stepData, afterStepId, _clientUser) {
 function deleteChecklistStepFromSheet(token, stepId, _clientUser) {
   const currentUser = requireUser_(token);
   requireAdmin_(currentUser, 'xóa bước công việc của gói thầu');
+  acquireWriteLock_();
   try {
     const ss = SpreadsheetApp.getActiveSpreadsheet();
     let s = ss.getSheetByName(PROJECT_SHEETS.CHECKLIST) || ss.getSheetByName('CHECKLIST');
@@ -821,7 +826,7 @@ function deleteChecklistStepFromSheet(token, stepId, _clientUser) {
       let cached = getAppCacheChunked_('PROJECTS_DATA');
       if (cached && cached.checklist) {
         cached.checklist = cached.checklist.filter(c => String(c.id).trim() !== String(stepId).trim());
-        putAppCacheChunked('PROJECTS_DATA', cached);
+        clearAppCache_('PROJECTS_DATA');
     clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {}
@@ -931,6 +936,7 @@ function saveOrAppendPackageRow_(pkgSheet, pkgData, timeStr) {
 function savePackageWithChecklist(token, pkgData, newChecklist, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!pkgData || !pkgData.packageCode) {
       return { success: false, message: 'Thiếu thông tin mã gói thầu' };
@@ -1014,7 +1020,7 @@ function savePackageWithChecklist(token, pkgData, newChecklist, _clientUser) {
           // Lọc bỏ checklist cũ của gói này và nối checklist mới vào
           cached.checklist = cached.checklist.filter(c => c.packageCode !== pkgData.packageCode).concat(newChecklist);
         }
-        putAppCacheChunked('PROJECTS_DATA', cached);
+        clearAppCache_('PROJECTS_DATA');
     clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {}
@@ -1042,6 +1048,7 @@ function savePackageWithChecklist(token, pkgData, newChecklist, _clientUser) {
 function batchUpdateChecklistDates(token, updates, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!updates || !Array.isArray(updates) || updates.length === 0) return { success: true };
 
@@ -1087,7 +1094,7 @@ function batchUpdateChecklistDates(token, updates, _clientUser) {
             if (map[c.id].status) c.status = map[c.id].status;
           }
         });
-        putAppCacheChunked('PROJECTS_DATA', cached);
+        clearAppCache_('PROJECTS_DATA');
     clearAppCache_('ALL_APP_DATA');
       }
     } catch(e) {}
@@ -1106,6 +1113,7 @@ function batchUpdateChecklistDates(token, updates, _clientUser) {
 function addPackageWithTemplate(token, pkgData, templateWfCode, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!pkgData || !pkgData.packageCode || !pkgData.projectCode) {
       return { success: false, message: 'Thiếu thông tin gói thầu hoặc dự án' };
@@ -1223,6 +1231,7 @@ function addPackageWithTemplate(token, pkgData, templateWfCode, _clientUser) {
 function copyPackageToProject(token, sourcePkgCode, targetProjectCode, newPkgCode, newPkgName, newBudget, newDuration, newBiddingDuration, resetStatus, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!sourcePkgCode || !targetProjectCode || !newPkgCode) {
       return { success: false, message: 'Thiếu thông tin sao chép gói thầu' };
@@ -1436,6 +1445,7 @@ function copyPackageToProject(token, sourcePkgCode, targetProjectCode, newPkgCod
 function reorderPackageChecklist(token, projectCode, packageCode, orderedStepIds, _clientUser) {
   const currentUser = requireUser_(token);
   requireMenu_(currentUser, 'projects', 'Dự án CNTT');
+  acquireWriteLock_();
   try {
     if (!orderedStepIds || !Array.isArray(orderedStepIds) || orderedStepIds.length === 0) {
       return { success: false, message: 'Danh sách thứ tự rỗng' };
