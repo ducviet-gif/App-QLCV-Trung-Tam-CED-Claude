@@ -34,7 +34,6 @@ function escapeHtml_(v) {
 function safeInvalidateCacheServer_() {
   try {
     if (typeof invalidateAllAppCache_ === 'function') invalidateAllAppCache_();
-    if (typeof clearStaffCache_ === 'function') clearStaffCache_();
   } catch(e) {}
 }
 
@@ -87,13 +86,17 @@ function getLastTaskEditor_(histSheet, taskId) {
 }
 
 function saveTaskToSheet(token, taskData, _clientUser) {
+  const tm = newTimer_('saveTaskToSheet');
   const currentUser = requireUser_(token);
+  tm.mark('xacThucPhien');
   acquireWriteLock_();
+  tm.mark('choKhoaGhi');
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let taskSheet = getTasksSheet_(ss);
   let histSheet = getHistorySheet_(ss);
 
   const taskRows = taskSheet.getDataRange().getValues();
+  tm.mark('docSheet');
   const now = new Date();
   const nowStr = Utilities.formatDate(now, Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss');
   
@@ -137,6 +140,9 @@ function saveTaskToSheet(token, taskData, _clientUser) {
     }
   }
 
+  if (taskData && String(taskData.id || '').indexOf('TMP_') === 0) {
+    throw new Error('Nhiệm vụ đang được lưu, vui lòng chờ giây lát rồi thao tác lại!');
+  }
   if (taskData && taskData._redacted) {
     throw new Error('Không thể lưu nhiệm vụ Cấp 2 đang bị ẩn nội dung!');
   }
@@ -202,15 +208,10 @@ function saveTaskToSheet(token, taskData, _clientUser) {
 
   // Đảm bảo tiêu đề các cột mở rộng ở hàng 1 (W=23, X=24, Y=25)
   try {
-    if (taskSheet.getLastColumn() < 23 || !taskSheet.getRange(1, 23).getValue()) {
-      taskSheet.getRange(1, 23).setValue('parent_id').setFontWeight('bold');
-    }
-    if (taskSheet.getLastColumn() < 24 || !taskSheet.getRange(1, 24).getValue()) {
-      taskSheet.getRange(1, 24).setValue('assigned_by').setFontWeight('bold');
-    }
-    if (taskSheet.getLastColumn() < 25 || !taskSheet.getRange(1, 25).getValue()) {
-      taskSheet.getRange(1, 25).setValue('collab_departments').setFontWeight('bold');
-    }
+    const hdr = taskRows[0] || [];
+    if (!hdr[22]) taskSheet.getRange(1, 23).setValue('parent_id').setFontWeight('bold');
+    if (!hdr[23]) taskSheet.getRange(1, 24).setValue('assigned_by').setFontWeight('bold');
+    if (!hdr[24]) taskSheet.getRange(1, 25).setValue('collab_departments').setFontWeight('bold');
   } catch(e) {}
 
   let logAction = '';
@@ -235,16 +236,19 @@ function saveTaskToSheet(token, taskData, _clientUser) {
     if (oldCollabStr !== collabDeptsStr) changes.push(`Phòng phối hợp: ${cleanCollabDepts.length > 0 ? cleanCollabDepts.join(', ') : 'Không'}`);
 
     taskSheet.getRange(targetRowIndex, 1, 1, rowData.length).setValues([rowData]);
+    tm.mark('ghiSheet');
     logAction = 'Chỉnh sửa chi tiết nhiệm vụ';
     logDetails = changes.length > 0 ? changes.join(' | ') : 'Cập nhật lại thông tin nhiệm vụ';
   } else {
     taskSheet.appendRow(rowData);
+    tm.mark('ghiSheet');
     logAction = isDirectorate ? 'Ban Giám đốc giao nhiệm vụ mới' : 'Khởi tạo nhiệm vụ mới';
     logDetails = `Tạo mới: "${taskData.title}" (Phòng chủ trì: ${hostDeptTrim}, Chủ trì: ${taskData.lead}${cleanCollabDepts.length ? ', Phối hợp: ' + cleanCollabDepts.join(', ') : ''}, Hạn: ${formatVNDate(taskData.deadline)})`;
   }
 
+  const histId = String(Date.now());
   histSheet.appendRow([
-    String(Date.now()),
+    histId,
     taskId,
     currentUser.name,
     currentUser.role,
@@ -253,16 +257,46 @@ function saveTaskToSheet(token, taskData, _clientUser) {
     nowStr,
     'Quản lý nhiệm vụ'
   ]);
+  tm.mark('ghiLichSu');
 
   safeInvalidateCacheServer_();
+  tm.mark('xoaBoDem');
 
-  try {
-    notifyTaskEmail_(Object.assign({}, taskData, { collabDepartments: cleanCollabDepts }), currentUser, logAction);
-  } catch(e) {
-    console.warn('Lỗi khi gửi email:', e);
-  }
+  // Email thông báo: xếp hàng đợi, trình duyệt gửi ngầm sau (người dùng không phải chờ)
+  queueTaskEmail_(Object.assign({}, taskData, { collabDepartments: cleanCollabDepts }), currentUser, logAction);
+  tm.mark('xepEmail');
 
-  return { success: true, taskId: taskId };
+  // Trả về bản đã lưu (cùng định dạng dữ liệu tải về) để trình duyệt cập nhật tại chỗ, không tải lại toàn bộ
+  let savedChecklist = [];
+  try { savedChecklist = JSON.parse(checklistStr) || []; } catch(e) {}
+  const savedTask = {
+    id: taskId,
+    department: hostDeptTrim,
+    workType: String(rowData[2] || ''),
+    year: Number(rowData[3]) || 2026,
+    month: Number(rowData[4]) || 10,
+    week: Number(rowData[5]) || 40,
+    title: String(rowData[6] || ''),
+    lead: String(rowData[7] || ''),
+    collab: String(rowData[8] || ''),
+    deadline: normTaskCell_(rowData[9]),
+    actualDate: normTaskCell_(rowData[10]),
+    priority: String(rowData[11] || 'Trung bình'),
+    status: String(rowData[12] || 'Đang thực hiện'),
+    result: String(rowData[13] || ''),
+    product: String(rowData[14] || ''),
+    issues: String(rowData[15] || ''),
+    solution: String(rowData[16] || ''),
+    weight: Number(rowData[18]) || 3,
+    checklist: Array.isArray(savedChecklist) ? savedChecklist : [],
+    createdAt: Number(createdAtVal) || Date.now(),
+    parentId: String(rowData[22] || '').trim(),
+    assignedBy: assignedByVal,
+    collabDepartments: cleanCollabDepts
+  };
+  const logEntry = { id: histId, taskId: taskId, targetId: taskId, author: currentUser.name, role: currentUser.role, action: logAction, details: logDetails, timestamp: nowStr, module: 'Quản lý nhiệm vụ' };
+
+  return { success: true, taskId: taskId, isNew: targetRowIndex === -1, task: savedTask, logEntry: logEntry, timing: tm.done() };
 }
 
 /**
@@ -432,7 +466,7 @@ function addOrUpdateDirection(token, taskId, directionId, directionText, _client
           status: taskRows[i][12],
           result: `CHỈ ĐẠO TỪ ${String(currentUser.role || 'LÃNH ĐẠO').toUpperCase()}: "${directionText.trim()}"`
         };
-        notifyTaskEmail_(dummyTask, currentUser, isEdit ? 'Đã chỉnh sửa ý kiến chỉ đạo' : 'Ý kiến chỉ đạo mới từ Lãnh đạo');
+        queueTaskEmail_(dummyTask, currentUser, isEdit ? 'Đã chỉnh sửa ý kiến chỉ đạo' : 'Ý kiến chỉ đạo mới từ Lãnh đạo');
       } catch(e) {}
 
       return { success: true, directionsList: filterDirectionsForUser_(currentDirections, getHostDeptFromRows_(taskRows, i), currentUser) };
@@ -535,7 +569,7 @@ function respondToDirectionInSheet(token, taskId, directionId, payload, _clientU
           status: targetDir.execStatus,
           result: logDet
         };
-        notifyTaskEmail_(notifyTarget, currentUser, actionLabel);
+        queueTaskEmail_(notifyTarget, currentUser, actionLabel);
       } catch(e) {}
 
       return { success: true, directionsList: filterDirectionsForUser_(currentDirections, getHostDeptFromRows_(taskRows, i), currentUser) };
@@ -1059,6 +1093,7 @@ function updateReadNotificationsInSheet(token, _clientUserId, readNotifsList) {
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === String(userId)) {
       cfgSheet.getRange(i + 1, 9).setValue(JSON.stringify(readNotifsList || []));
+      clearStaffCache_();
       SpreadsheetApp.flush();
       return { success: true };
     }
@@ -1079,6 +1114,7 @@ function updateUserThemeInSheet(token, _clientUserId, themeKey) {
   for (let i = 1; i < rows.length; i++) {
     if (String(rows[i][0]) === String(userId)) {
       cfgSheet.getRange(i + 1, 8).setValue(themeKey);
+      clearStaffCache_();
       SpreadsheetApp.flush();
       return { success: true };
     }
@@ -1204,6 +1240,7 @@ function saveConfigToSheet(token, configData, _clientUser) {
 
   SpreadsheetApp.flush();
   safeInvalidateCacheServer_();
+  clearStaffCache_();
   return { success: true };
 }
 
@@ -1409,11 +1446,15 @@ function clearSampleTasksInSheet(token, _clientUser, mode) {
 }
 
 function deleteTaskFromSheet(token, taskId, _clientUser) {
+  const tm = newTimer_('deleteTaskFromSheet');
   const currentUser = requireUser_(token);
+  tm.mark('xacThucPhien');
   acquireWriteLock_();
+  tm.mark('choKhoaGhi');
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   const taskSheet = getTasksSheet_(ss);
   const taskRows = taskSheet.getDataRange().getValues();
+  tm.mark('docSheet');
 
   for (let i = 1; i < taskRows.length; i++) {
     if (String(taskRows[i][0]) === String(taskId)) {
@@ -1433,14 +1474,31 @@ function deleteTaskFromSheet(token, taskId, _clientUser) {
         throw new Error('Bạn không có quyền xóa nhiệm vụ này!');
       }
 
-      // Xóa cả các nhiệm vụ Cấp 2 trực thuộc (từ dưới lên để không lệch chỉ số dòng)
-      for (let j = taskRows.length - 1; j >= 1; j--) {
+      // Xóa cả các nhiệm vụ Cấp 2 trực thuộc (từ dưới lên để không lệch chỉ số dòng; gộp các dòng liền nhau)
+      const delRows = [];
+      const deletedIds = [];
+      for (let j = 1; j < taskRows.length; j++) {
         if (String(taskRows[j][0]) === String(taskId) || String(taskRows[j][22] || '').trim() === String(taskId)) {
-          taskSheet.deleteRow(j + 1);
+          delRows.push(j + 1);
+          deletedIds.push(String(taskRows[j][0]));
         }
       }
+      for (let k = delRows.length - 1; k >= 0; ) {
+        let start = delRows[k], count = 1;
+        while (k - count >= 0 && delRows[k - count] === start - 1) { start--; count++; }
+        taskSheet.deleteRows(start, count);
+        k -= count;
+      }
+      tm.mark('xoaDong');
+      try {
+        getHistorySheet_(ss).appendRow([String(Date.now()), String(taskId), currentUser.name, currentUser.role, 'Xóa nhiệm vụ',
+          'Xóa: "' + String(task[6] || '') + '"' + (deletedIds.length > 1 ? ' (kèm ' + (deletedIds.length - 1) + ' nhiệm vụ Cấp 2)' : ''),
+          Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'dd/MM/yyyy HH:mm:ss'), 'Quản lý nhiệm vụ']);
+      } catch(eH) {}
+      tm.mark('ghiLichSu');
       safeInvalidateCacheServer_();
-      return { success: true };
+      tm.mark('xoaBoDem');
+      return { success: true, deletedIds: deletedIds, timing: tm.done() };
     }
   }
   return { success: false, message: 'Không tìm thấy dòng nhiệm vụ' };

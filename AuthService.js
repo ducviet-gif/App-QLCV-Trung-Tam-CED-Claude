@@ -145,7 +145,7 @@ function getSafeStaffList_() {
   }
   try {
     const json = JSON.stringify(list);
-    if (json.length < 90000) cache.put(STAFF_CACHE_KEY_, json, 120);
+    if (json.length < 90000) cache.put(STAFF_CACHE_KEY_, json, 300);
   } catch(e) {}
   return list;
 }
@@ -538,4 +538,73 @@ function acquireWriteLock_() {
 /** Mã định danh không trùng: thời điểm + chuỗi ngẫu nhiên. */
 function newUniqueId_(prefix) {
   return String(prefix || '') + Date.now() + '_' + Math.random().toString(36).slice(2, 8);
+}
+
+/* ===================== ĐO THỜI GIAN XỬ LÝ ===================== */
+
+/** Bộ đo thời gian từng bước; kết quả ghi vào nhật ký Apps Script và trả về trình duyệt (xem F12 Console). */
+function newTimer_(name) {
+  const t0 = Date.now();
+  let last = t0;
+  const steps = {};
+  return {
+    mark: function(step) { const now = Date.now(); steps[step] = (steps[step] || 0) + (now - last); last = now; },
+    done: function() {
+      const total = Date.now() - t0;
+      const out = { name: name, totalMs: total, steps: steps };
+      try { console.log(name + ' ' + total + 'ms ' + JSON.stringify(steps)); } catch (e) {}
+      return out;
+    }
+  };
+}
+
+/* ===================== HÀNG ĐỢI EMAIL THÔNG BÁO ===================== */
+
+const MAIL_QUEUE_PREFIX_ = 'MAILQ_';
+
+/** Đưa email thông báo nhiệm vụ vào hàng đợi (không gửi ngay để người dùng không phải chờ). */
+function queueTaskEmail_(task, actor, actionTitle) {
+  try {
+    const job = {
+      task: {
+        title: task.title || '', lead: task.lead || '', collab: task.collab || '', deadline: task.deadline || '',
+        weight: task.weight || 3, status: task.status || '', result: task.result || '', issues: task.issues || '',
+        collabDepartments: Array.isArray(task.collabDepartments) ? task.collabDepartments : []
+      },
+      actor: { name: actor && actor.name || '', role: actor && actor.role || '' },
+      action: String(actionTitle || ''),
+      at: Date.now()
+    };
+    if (job.task.deadline instanceof Date) job.task.deadline = Utilities.formatDate(job.task.deadline, Session.getScriptTimeZone(), 'yyyy-MM-dd');
+    PropertiesService.getScriptProperties().setProperty(MAIL_QUEUE_PREFIX_ + Date.now() + '_' + Math.random().toString(36).slice(2, 7), JSON.stringify(job));
+  } catch (e) {
+    try { console.warn('Không xếp được email vào hàng đợi: ' + e); } catch (e2) {}
+  }
+}
+
+/**
+ * Gửi các email đang chờ. Trình duyệt tự gọi ngầm ngay sau khi lưu xong (người dùng không phải chờ).
+ * Dùng khóa tài liệu riêng (không chặn các thao tác ghi dữ liệu).
+ */
+function flushPendingEmails(token) {
+  requireUser_(token);
+  const lock = LockService.getDocumentLock();
+  if (!lock || !lock.tryLock(1000)) return { success: true, sent: 0, busy: true };
+  let sent = 0;
+  try {
+    const props = PropertiesService.getScriptProperties();
+    const all = props.getProperties();
+    const keys = Object.keys(all).filter(k => k.indexOf(MAIL_QUEUE_PREFIX_) === 0).sort().slice(0, 20);
+    keys.forEach(function(k) {
+      let job = null;
+      try { job = JSON.parse(all[k]); } catch (e) {}
+      props.deleteProperty(k); // xóa trước để không bao giờ gửi trùng
+      if (!job) return;
+      if (Date.now() - Number(job.at || 0) > 3 * 24 * 3600 * 1000) return; // bỏ email quá cũ
+      try { notifyTaskEmail_(job.task, job.actor, job.action); sent++; } catch (e) { try { console.warn('Lỗi gửi email: ' + e); } catch (e2) {} }
+    });
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
+  }
+  return { success: true, sent: sent };
 }
