@@ -8,17 +8,17 @@
 ## 1. Bối cảnh & Mục tiêu dự án
 - **Tên dự án:** Hệ thống Quản lý Công việc, Hợp đồng, Tuyển sinh & Dự án CNTT — **Phiên bản mở rộng cho Toàn Trung tâm CED** (Ban Giám đốc và tất cả các phòng ban).
 - **Nguồn kế thừa:** Nhân bản độc lập từ bản ổn định **`v94`** (tag `v94-backup`) của dự án gốc `App QLCV CED`.
-- **Thư mục dự án:** `D:\OneDrive\Cong viec\@MOET\@Du an\@My Project\@2026\App Script\App QLCV Trung Tam CED`
-- **Kho GitHub riêng:** `https://github.com/ducviet-gif/App-QLCV-Trung-Tam-CED.git` (nhánh `main`)
-- **Cấu hình Google Apps Script mới (đã kết nối & xác thực Clasp):**
-  - **Script ID mới:** `1yHYt4TOA_rNaVQWkscMwvbq3cK3xvykJ0tj0mn_WNUaXKyRfICDPeN49`
-  - **Deployment ID cố định mới:** `AKfycbyP25M86pJoV4tfH1lDRhruPlDnNeWtZ7YKJpXNKwQG0y8fPxVuUoA8s1iEzdXm6ABw`
-  - **Link Dev cố định mới (`@HEAD`):** `https://script.google.com/macros/s/AKfycbzzcN9fxKsrqg0AXWjNw-VvT3zjtZbyNZmGxZjSE2M/dev`
-  - **Link Web App cố định mới (`/exec`):** `https://script.google.com/macros/s/AKfycbyP25M86pJoV4tfH1lDRhruPlDnNeWtZ7YKJpXNKwQG0y8fPxVuUoA8s1iEzdXm6ABw/exec`
+- **Thư mục dự án:** `D:\@App\App QLCV Trung Tam CED - Claude`
+- **Kho GitHub riêng:** `https://github.com/ducviet-gif/App-QLCV-Trung-Tam-CED-Claude.git` (nhánh `main`)
+- **Cấu hình Google Apps Script (đã kết nối & xác thực Clasp, chuyển sang từ ngày 07/12/2026, bản v21):**
+  - **Script ID:** `1RfqBSgk9E6GW09BXbrlKci4bvD0gsdlBUcl9frt4bihuVbIYxlp3woeJ`
+  - **Deployment ID cố định:** `AKfycbzFB-xVJVJu4JhNLbFYO0ue9095Fx0sFVkX7jhiQl2ddTfWt0zK9WG3HAwplBVc1rY_hQ`
+  - **Link Dev cố định (`@HEAD`):** `https://script.google.com/macros/s/AKfycbyyIyYtIhd2E6PuBdObIh8mDLmCsGMYGd5hLrdsdkYF/dev`
+  - **Link Web App cố định (`/exec`):** `https://script.google.com/macros/s/AKfycbzFB-xVJVJu4JhNLbFYO0ue9095Fx0sFVkX7jhiQl2ddTfWt0zK9WG3HAwplBVc1rY_hQ/exec`
 
 > **CẢNH BÁO AN TOÀN TUYỆT ĐỐI:**
-> - **KHÔNG BAO GIỜ** dùng Script ID cũ (`14gbH0N_1Mk-mAGLuyPIqSuye2pyIDEXPcKcFGe6S5IDyvWgz2nS51xkr`) hoặc kho GitHub cũ (`App-QLCV-CED`) trong dự án này.
-> - Luôn triển khai vào đúng Deployment ID cố định `AKfycbyP25M86pJoV4tfH1lDRhruPlDnNeWtZ7YKJpXNKwQG0y8fPxVuUoA8s1iEzdXm6ABw` để giữ nguyên đường dẫn Web App cho toàn Trung tâm.
+> - **KHÔNG BAO GIỜ** dùng các Script ID cũ (`14gbH0N_1Mk-mAGLuyPIqSuye2pyIDEXPcKcFGe6S5IDyvWgz2nS51xkr`, `1yHYt4TOA_rNaVQWkscMwvbq3cK3xvykJ0tj0mn_WNUaXKyRfICDPeN49`) hoặc các kho GitHub cũ (`App-QLCV-CED`, `App-QLCV-Trung-Tam-CED`) trong dự án này.
+> - Luôn triển khai vào đúng Deployment ID cố định `AKfycbzFB-xVJVJu4JhNLbFYO0ue9095Fx0sFVkX7jhiQl2ddTfWt0zK9WG3HAwplBVc1rY_hQ` (lệnh `clasp create-deployment -i <Deployment ID>`) để giữ nguyên đường dẫn Web App cho toàn Trung tâm.
 > - **Quyền truy cập Web App cố định (`appsscript.json`):** Luôn giữ nguyên `"executeAs": "USER_DEPLOYING"` và `"access": "ANYONE_ANONYMOUS"` để người dùng mở thẳng Link `/exec` vào màn hình đăng nhập nội bộ mà không bị bắt đăng nhập Google hay dính lỗi đa tài khoản Google.
 
 ---
