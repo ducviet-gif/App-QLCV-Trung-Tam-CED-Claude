@@ -2068,13 +2068,29 @@ formatNumber(val) {
                                 self.showTsImportModal = false;
                                 self.tsImportSummary = null;
                                 self.tsImportParsedData = null;
-                                alert(`Đã nạp thành công ${contracts.length} trường và ${wishes.length} nguyện vọng cho Năm ${self.tsActiveYear}!`);
+                                if (!res || !res.success) {
+                                    alert('Lưu Sheets báo lỗi: ' + ((res && (res.error || res.message)) || 'không rõ nguyên nhân'));
+                                    self.loadDataFromSheets();
+                                    return;
+                                }
+                                let msg = `Đã nạp dữ liệu Năm ${self.tsActiveYear}:\n`
+                                    + `- Hợp đồng: thêm mới ${res.countContracts || 0}, cập nhật ${res.updatedContracts || 0}\n`
+                                    + `- Số liệu gốc: thêm mới ${res.countWishes || 0}, cập nhật ${res.updatedWishes || 0}`;
+                                const dup = res.existingDuplicates || {};
+                                const dupYears = Object.keys(dup).filter(y => dup[y] > 0);
+                                if (dupYears.length > 0) {
+                                    msg += '\n\nLưu ý: trên Sheet đang có dòng hợp đồng bị trùng (cùng mã trường + năm): '
+                                        + dupYears.map(y => `Năm ${y}: ${dup[y]} dòng`).join('; ')
+                                        + '. Hệ thống không tự xóa, vui lòng kiểm tra lại.';
+                                }
+                                alert(msg);
+                                self.loadDataFromSheets();
                             })
                             .withFailureHandler(err => {
                                 self.isTsImporting = false;
                                 alert('Đã nạp vào giao diện nhưng lưu Sheets báo lỗi: ' + (err.message || err));
                             })
-                            .batchImportTsYearData(self.tsActiveYear, contracts, wishes, self.currentUser);
+                            .batchImportTsYearData(self.tsActiveYear, contracts, wishes);
                     } else {
                         self.isTsImporting = false;
                         self.showTsImportModal = false;

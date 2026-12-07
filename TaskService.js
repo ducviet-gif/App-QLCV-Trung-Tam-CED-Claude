@@ -156,7 +156,12 @@ function saveTaskToSheet(token, taskData, _clientUser) {
   // (tránh xóa mất chỉ đạo mà người sửa không được xem).
   const directionsStr = (targetRowIndex !== -1 && oldTask) ? String(oldTask[17] || '[]') : JSON.stringify(taskData.directionsList || []);
   const watchersStr = (targetRowIndex !== -1 && oldTask) ? String(oldTask[19] || '[]') : JSON.stringify(taskData.watchers || []);
-  const checklistStr = JSON.stringify(taskData.checklist || []);
+  // Checklist: nếu form sửa nhiệm vụ không đổi checklist thì giữ bản đang có trên sheet (có thể người khác vừa tích việc)
+  let checklistStr = JSON.stringify(taskData.checklist || []);
+  if (targetRowIndex !== -1 && oldTask && taskData._orig && typeof taskData._orig.checklist === 'string' &&
+      normChecklistJson_(taskData.checklist || []) === normChecklistJson_(taskData._orig.checklist)) {
+    checklistStr = String(oldTask[20] || '[]');
+  }
   const createdAtVal = taskData.createdAt || (oldTask && oldTask[21]) || Date.now();
   const assignedByVal = String(taskData.assignedBy || (oldTask && oldTask[23]) || (!oldTask && currentUser ? currentUser.name : '') || '').trim();
   const normDeptFn = (typeof normalizeDepartmentNameServer_ === 'function') ? normalizeDepartmentNameServer_ : (v => String(v || '').trim());
@@ -328,7 +333,7 @@ function notifyTaskEmail_(task, actor, actionTitle) {
 /**
  * 3. Thêm hoặc Chỉnh sửa ý kiến chỉ đạo
  */
-function addOrUpdateDirection(token, taskId, directionId, directionText, _clientUser, directionDeadline) {
+function addOrUpdateDirection(token, taskId, directionId, directionText, _clientUser, directionDeadline, baseText) {
   const currentUser = requireUser_(token);
   acquireWriteLock_();
   directionText = String(directionText || '');
@@ -366,10 +371,18 @@ function addOrUpdateDirection(token, taskId, directionId, directionText, _client
       let isEdit = false;
       if (directionId) {
         const idx = currentDirections.findIndex(d => String(d.id) === String(directionId));
+        if (idx === -1) {
+          throw new Error('Ý kiến chỉ đạo này vừa bị xóa, vui lòng tải lại dữ liệu!');
+        }
         if (idx !== -1) {
           if (!isAdmin && String(currentDirections[idx].author || '').trim().toLowerCase() !== String(currentUser.name || '').trim().toLowerCase()) {
             throw new Error('Chỉ Admin hoặc chính người ghi ý kiến chỉ đạo mới được phép sửa!');
           }
+          if (typeof baseText === 'string' && String(currentDirections[idx].text || '').trim() !== baseText.trim()) {
+            const who = String(currentDirections[idx].editedBy || currentDirections[idx].author || 'người khác');
+            throw new Error('Ý kiến chỉ đạo vừa được ' + who + ' cập nhật, vui lòng tải lại dữ liệu rồi sửa tiếp!');
+          }
+          currentDirections[idx].editedBy = currentUser.name;
           currentDirections[idx].text = directionText.trim();
           currentDirections[idx].deadline = cleanDeadline;
           currentDirections[idx].timestamp = nowStr + ' (Đã sửa)';
@@ -465,6 +478,12 @@ function respondToDirectionInSheet(token, taskId, directionId, payload, _clientU
       if (idx === -1) return { success: false, message: 'Không tìm thấy ý kiến chỉ đạo cần cập nhật!' };
 
       const targetDir = currentDirections[idx];
+      // Chống ghi đè: phản hồi trên sheet phải còn đúng như lúc người dùng mở
+      if (payload && Object.prototype.hasOwnProperty.call(payload, 'baseResponseAt') &&
+          String(targetDir.responseAt || '') + '|' + String(targetDir.execStatus || '') !== String(payload.baseResponseAt || '') + '|' + String(payload.baseExecStatus || targetDir.execStatus || '')) {
+        const who = String(targetDir.verifiedBy || targetDir.responseBy || 'người khác');
+        throw new Error('Ý kiến chỉ đạo vừa được ' + who + ' cập nhật, vui lòng tải lại dữ liệu rồi thao tác lại!');
+      }
       let actionLabel = 'Báo cáo thực hiện chỉ đạo';
       let logDet = '';
 
@@ -618,7 +637,17 @@ function toggleWatchTaskInSheet(token, taskId, _clientUserId) {
 /**
  * 5. Cập nhật Checklist công việc con
  */
-function updateChecklistInSheet(token, taskId, checklistItems, _clientUser) {
+/** Chuẩn hóa checklist (chuỗi JSON hoặc mảng) để so sánh phiên bản. */
+function normChecklistJson_(v) {
+  try {
+    const arr = Array.isArray(v) ? v : JSON.parse(String(v || '[]') || '[]');
+    return JSON.stringify((Array.isArray(arr) ? arr : []).map(it => ({ text: String((it && it.text) || '').trim(), done: !!(it && (it.done === true || it.done === 'true')) })));
+  } catch (e) {
+    return '[]';
+  }
+}
+
+function updateChecklistInSheet(token, taskId, checklistItems, baseChecklist) {
   const currentUser = requireUser_(token);
   acquireWriteLock_();
   const ss = SpreadsheetApp.getActiveSpreadsheet();
@@ -630,7 +659,17 @@ function updateChecklistInSheet(token, taskId, checklistItems, _clientUser) {
       if (currentUser && !isAdminRoleServer_(currentUser) && !isSameDeptServer_(currentUser.dept, rows[i][1])) {
         throw new Error('Checklist thuộc nội bộ phòng chủ trì — bạn không có quyền cập nhật checklist của phòng khác!');
       }
+      // Chống ghi đè: checklist trên sheet phải còn đúng như lúc người dùng bắt đầu sửa
+      const cache = CacheService.getScriptCache();
+      const editorKey = 'CL_EDITOR_' + String(taskId);
+      if (baseChecklist !== undefined && baseChecklist !== null && typeof baseChecklist !== 'object') {
+        if (normChecklistJson_(rows[i][20]) !== normChecklistJson_(baseChecklist)) {
+          const who = cache.get(editorKey) || 'người khác';
+          throw new Error('Checklist vừa được ' + who + ' cập nhật, vui lòng tải lại dữ liệu rồi sửa tiếp!');
+        }
+      }
       taskSheet.getRange(i + 1, 21).setValue(JSON.stringify(checklistItems || []));
+      try { cache.put(editorKey, String(currentUser.name || ''), 21600); } catch (e) {}
       safeInvalidateCacheServer_();
       return { success: true };
     }

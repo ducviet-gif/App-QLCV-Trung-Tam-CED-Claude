@@ -530,6 +530,8 @@ function acquireWriteLock_() {
   if (!lock.tryLock(30000)) {
     throw new Error('Hệ thống đang bận xử lý thao tác của người khác. Vui lòng thử lại sau ít giây!');
   }
+  // Sắp ghi dữ liệu: bỏ bộ đệm dữ liệu thô để lần tải sau đọc bản mới (người đọc chỉ dựng lại bộ đệm khi đã có khóa này)
+  try { clearAppCache_(RAW_APP_CACHE_KEY_); } catch (e) {}
   return lock;
 }
 

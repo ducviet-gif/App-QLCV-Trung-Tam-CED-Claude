@@ -41,19 +41,31 @@
 ## 3. Tóm tắt kiến trúc 6 phân hệ & 21 tệp mã nguồn
 Ứng dụng chạy trên **Google Apps Script + Google Sheets** (Backend) và **Alpine.js + Tailwind CSS + SheetJS (XLSX)** (Frontend), tổ chức module hóa thành 21 tệp:
 
-- **Backend (6 tệp `.js` + `appsscript.json`):**
-  - `Code.js`: Điểm vào `doGet`, nạp module `include`, nhận diện thông minh các Sheet (`findSheet`), tổng hợp dữ liệu khởi tạo `fetchAllAppData`, ghi log hệ thống `logSystemAction`.
+- **Backend (7 tệp `.js` + `appsscript.json`):**
+  - `AuthService.js` (từ v22): Đăng nhập phía máy chủ, phiên đăng nhập, mã hóa mật khẩu, kiểm tra quyền, lọc dữ liệu theo người dùng, khóa ghi dữ liệu (xem mục 4).
+  - `Code.js`: Điểm vào `doGet`, nạp module `include`, nhận diện thông minh các Sheet (`findSheet_`), tổng hợp dữ liệu khởi tạo `fetchAllAppData` (đọc bộ đệm dữ liệu thô rồi lọc theo người dùng), ghi log hệ thống `logSystemAction_`.
   - `TaskService.js`: Nghiệp vụ Nhiệm vụ (Cấp 1–Cấp 2, checklist, theo dõi sao, ý kiến chỉ đạo, nhập/xuất batch, thông báo email), Hợp đồng chung & Hóa đơn đầu vào–đầu ra, cấu hình hệ thống & tài khoản.
   - `EnrollmentService.js`: Nghiệp vụ Phân hệ **Hợp đồng Tuyển sinh 2026** (`TS_TienDoHopDong`, `TS_SoLieuGoc`), cập nhật hàng loạt, đồng bộ ĐH Vùng/phân hiệu.
   - `ProjectService.js`: Nghiệp vụ Phân hệ **Dự án CNTT & Gói thầu** (`DM_DU_AN`, `DM_GOI_THAU`, `CHECKLIST_DU_AN`, `QUY_TRINH_MAU`), sắp xếp/chèn bước checklist.
-  - `CacheService.js`: Bộ nhớ đệm chia mảnh (chunked cache) tăng tốc tải dữ liệu.
+  - `CacheService.js`: Bộ nhớ đệm nén + chia mảnh; bộ đệm dữ liệu thô dùng chung `RAW_APP_DATA_V1` (10 phút), tự xóa khi có thao tác ghi.
   - `SeedData.js`, `ProjectSeedData.js`: Dữ liệu mẫu/gốc tuyển sinh và quy trình mẫu dự án CNTT (căn cứ Luật Đấu thầu VBHN 74, NĐ 214/2025, NĐ 349/2026, TT 79/2025).
 
 - **Frontend (14 tệp `.html`):**
   - Khung & dùng chung: `Index.html`, `styles.html`, `AppCommonJs.html` (`window.AppCommonModule`).
   - Phân hệ Nhiệm vụ + Báo cáo + Hợp đồng/Hóa đơn (Tab 1–4): `ViewTasks.html`, `ModalsTasks.html`, `AppTasksJs.html` (`window.AppTasksModule`).
   - Phân hệ HĐ Tuyển sinh (Tab 5): `ViewEnrollment.html`, `ModalsEnrollment.html`, `AppEnrollmentJs.html` (`window.AppEnrollmentModule`).
-  - Phân hệ Dự án CNTT (Tab 6): `ViewProjects.html`, `ModalsProjects.html`, `AppProjectsJs.html` (`window.AppProjectsModule`), `ProjectSeedDataJs.html`.
+  - Phân hệ Dự án CNTT (Tab 6): `ViewProjects.html`, `ModalsProjects.html`, `AppProjectsJs.html` (`window.AppProjectsModule`). (`ProjectSeedDataJs.html` không còn được nạp từ v23 — dữ liệu Dự án đến từ máy chủ sau khi đăng nhập.)
 
 > **Lưu ý kỹ thuật cốt lõi khi chỉnh sửa:**
 > 3 module client (`AppCommonModule`, `AppTasksModule`, `AppEnrollmentModule`, `AppProjectsModule`) được hợp nhất vào `appManager` bằng `Object.defineProperties` để **bảo toàn toàn bộ getter reactive** của Alpine.js. Luôn giữ nguyên cơ chế này và không làm vỡ cấu trúc đóng thẻ trong `Index.html`.
+
+---
+
+## 4. Mô hình đăng nhập & phân quyền (từ v22) — BẮT BUỘC GIỮ NGUYÊN
+- **Đăng nhập phía máy chủ:** `login(username, password, remember)` trong `AuthService.js` kiểm tra mật khẩu và cấp **mã phiên (token)** lưu ở PropertiesService (12 giờ, hoặc 7 ngày nếu "Ghi nhớ"). Trình duyệt chỉ giữ token, **không bao giờ giữ mật khẩu hay danh sách mật khẩu**. Sai 5 lần → khóa 10 phút.
+- **Mật khẩu:** lưu dạng băm có muối `sha256$salt$hex` (`PASSWORD_HASH_ENABLED_ = true`); mật khẩu cũ dạng thường được tự chuyển sang dạng băm khi người dùng đăng nhập thành công. Tối thiểu 6 ký tự; mật khẩu yếu/mặc định buộc đổi ở lần đăng nhập đầu. Trình duyệt không nhận lại cột mật khẩu; ô mật khẩu để trống khi sửa nhân sự = giữ nguyên.
+- **Quy ước gọi máy chủ:** `Index.html` bọc `google.script.run` để **tự chèn token làm tham số đầu tiên** của mọi hàm. Vì vậy mọi hàm công khai phía máy chủ có dạng `ham(token, ...thamSoGoc)` và mở đầu bằng `const currentUser = requireUser_(token);`.
+- **Không bao giờ tin `currentUser` gửi từ trình duyệt:** người dùng hiện tại luôn lấy từ `requireUser_(token)`. Tham số `_clientUser` cũ (nếu còn) bị bỏ qua; khi sửa/viết mới không truyền `self.currentUser` lên máy chủ.
+- **Hàm nội bộ** đặt tên kết thúc bằng `_` (không gọi được từ trình duyệt). Mọi hàm ghi dữ liệu gọi `acquireWriteLock_()` ngay sau bước kiểm tra quyền (khóa ghi toàn hệ thống + xóa bộ đệm dữ liệu thô).
+- **Kiểm tra quyền phía máy chủ:** `requireMenu_` (quyền phân hệ theo `allowedMenus`), `requireAdmin_`; dữ liệu trả về luôn qua `scopeAppDataForUser_` (nhiệm vụ theo phòng/vai trò, nội dung Cấp 2 của phòng khác được ẩn nhưng vẫn tính số liệu, hợp đồng theo quyền phân hệ/cán bộ quản lý, tuyển sinh & dự án theo quyền phân hệ).
+- **Chống ghi đè khi nhiều người cùng sửa:** form Sửa nhiệm vụ gửi kèm `_orig`; checklist và ý kiến chỉ đạo gửi kèm bản gốc. Máy chủ gộp thay đổi không trùng trường, còn trùng trường thì báo "… vừa được X cập nhật, vui lòng tải lại".

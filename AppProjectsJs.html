@@ -222,41 +222,21 @@ window.AppProjectsModule = {
             this.invalidateStatsCache();
         }
 
-        // 2. Tải nền bất đồng bộ dữ liệu mới nhất từ Google Apps Script (không làm chậm giao diện)
-        if (typeof google !== 'undefined' && google.script && google.script.run) {
-            setTimeout(() => {
-                google.script.run
-                    .withSuccessHandler(res => {
-                        if (res && res.success && res.data) {
-                            if (res.data.projects && res.data.projects.length > 0) this.projectList = res.data.projects;
-                            if (res.data.packages && res.data.packages.length > 0) this.packageList = res.data.packages;
-                            this.projectList.forEach(p => {
-                                p.packageCount = this.getProjectPackageCount(p.code);
-                                if (!p.deadlineDate) p.deadlineDate = '2026-12-31';
-                            });
-                            if (res.data.checklist && res.data.checklist.length > 0) {
-                                this.checklistData = res.data.checklist.map(c => ({
-                                    ...c,
-                                    isApplied: c.isApplied !== false
-                                }));
-                                this.checkAndFixCbdt10_1Position();
-                            }
-                            if (res.data.masterWorkflows && res.data.masterWorkflows.length > 0) {
-                                this.templateWorkflows = res.data.masterWorkflows.map(w => ({
-                                    ...w,
-                                    isApplied: w.isApplied !== false
-                                }));
-                            }
-                            if (res.data.categories) this.projectCategories = res.data.categories;
-                            this.invalidateStatsCache();
-                        }
-                    })
-                    .withFailureHandler(err => {
-                        console.warn('Lấy dữ liệu dự án từ server thất bại, đang dùng dữ liệu cục bộ:', err);
-                    })
-                    .fetchProjectsData();
-            }, 100);
+        // 2. Dữ liệu mới nhất từ máy chủ đến cùng gói tải chính (fetchAllAppData) -> xem finalizeProjectsData()
+    },
+
+    // Hoàn thiện dữ liệu Dự án sau khi nhận từ gói tải chính (không gọi máy chủ thêm lần nữa)
+    finalizeProjectsData() {
+        (this.checklistData || []).forEach(c => { c.isApplied = c.isApplied !== false; });
+        (this.templateWorkflows || []).forEach(w => { w.isApplied = w.isApplied !== false; });
+        (this.projectList || []).forEach(p => {
+            p.packageCount = this.getProjectPackageCount(p.code);
+            if (!p.deadlineDate) p.deadlineDate = '2026-12-31';
+        });
+        if ((this.checklistData || []).length > 0 && typeof this.checkAndFixCbdt10_1Position === 'function') {
+            this.checkAndFixCbdt10_1Position();
         }
+        if (typeof this.invalidateStatsCache === 'function') this.invalidateStatsCache();
     },
 
     // ==================== CÁC HÀM TÍNH TOÁN & THỐNG KÊ (KPI) ====================

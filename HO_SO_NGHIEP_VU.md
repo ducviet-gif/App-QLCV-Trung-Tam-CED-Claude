@@ -37,13 +37,16 @@ Hệ thống tự động nhận diện Sheet linh hoạt (hỗ trợ cả tên 
 ---
 
 ## 3. Hiện trạng phân quyền & Tính năng hệ thống chung
-- **Xác thực & Tài khoản:** Đăng nhập bằng `username` / `password` trong Sheet `Config`; hỗ trợ đổi mật khẩu, kích hoạt/khóa tài khoản, chọn 10 giao diện màu (theme) lưu riêng theo tài khoản, lưu trạng thái thông báo đã đọc và ẩn/hiện cột bảng theo từng tài khoản.
+- **Xác thực & Tài khoản (từ v22):** Đăng nhập do máy chủ kiểm tra (`AuthService.js`), cấp phiên đăng nhập 12 giờ (7 ngày nếu chọn "Ghi nhớ"); mật khẩu trong Sheet `Config` lưu dạng mã hóa một chiều (không ai đọc được mật khẩu gốc, kể cả Admin); sai 5 lần khóa 10 phút; mật khẩu tối thiểu 6 ký tự, mật khẩu mặc định buộc đổi khi đăng nhập lần đầu; Admin có thể đặt lại mật khẩu. Trình duyệt không lưu mật khẩu. Hỗ trợ đổi mật khẩu (phải nhập mật khẩu hiện tại), kích hoạt/khóa tài khoản, chọn 10 giao diện màu (theme) lưu riêng theo tài khoản, lưu trạng thái thông báo đã đọc và ẩn/hiện cột bảng theo từng tài khoản.
 - **Vai trò hiện tại (4 vai trò):** `Admin`, `Trưởng phòng`, `Trưởng nhóm`, `Chuyên viên`.
   - Phân quyền menu theo mảng `allowedMenus` (`['work', 'personal', 'stats', 'contracts', 'enrollment', 'projects']`).
   - Quyền sửa/xóa nhiệm vụ: `Admin`, `Trưởng phòng` phụ trách phòng đó, hoặc `Chủ trì` nhiệm vụ đó (`saveTaskToSheet` trong `TaskService.js`).
   - Quyền Tải mẫu Excel / Nhập Excel hàng loạt: `Admin` và `Trưởng phòng`.
 - **Thông báo Email (`notifyTaskEmail`):** Tự động gửi email thông báo khi tạo mới/cập nhật/chỉ đạo nhiệm vụ tới các cá nhân liên quan có khai báo email trong `Config`.
-- **Bộ nhớ đệm (`CacheService.js`):** Sử dụng `CacheService` chia mảnh để tăng tốc đọc dữ liệu lớn và tự xóa cache khi có cập nhật dữ liệu.
+- **Phân quyền phía máy chủ (từ v22):** Mọi thao tác đều được máy chủ kiểm tra lại theo tài khoản đang đăng nhập (không dựa vào thông tin trình duyệt gửi lên). Mỗi người chỉ nhận dữ liệu trong phạm vi được xem: nhiệm vụ theo phòng/vai trò (Cấp 2 của phòng khác chỉ hiện số liệu, ẩn nội dung), hợp đồng theo quyền phân hệ hoặc cán bộ quản lý, tuyển sinh và dự án theo quyền phân hệ. Xóa trường tuyển sinh, xóa bước checklist dự án, khởi tạo lại CSDL dự án: chỉ Admin.
+- **Nhiều người cùng thao tác (từ v23–v24):** Các thao tác ghi được xếp hàng lần lượt. Khi hai người cùng sửa một nhiệm vụ / checklist / ý kiến chỉ đạo: thay đổi ở các trường khác nhau được gộp; nếu cùng sửa một trường, người lưu sau được báo "vừa được X cập nhật, vui lòng tải lại".
+- **Bộ nhớ đệm (`CacheService.js`):** Dữ liệu toàn hệ thống được nén và lưu đệm 10 phút ở máy chủ, lọc theo từng người dùng mỗi lần tải; tự xóa ngay khi có thao tác ghi. Sửa tay trực tiếp trên Google Sheet sẽ hiện trong tối đa 10 phút (Admin bấm nút "Tải lại" để đọc ngay).
+- **Nhập dữ liệu năm tuyển sinh (từ v24):** Cập nhật trường đã có (cùng mã trường + năm), chỉ thêm trường chưa có; ô trống trong file nhập không xóa dữ liệu đang có; báo số dòng trùng sẵn trên Sheet (không tự xóa).
 
 ---
 

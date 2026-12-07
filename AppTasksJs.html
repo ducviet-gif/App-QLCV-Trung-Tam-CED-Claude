@@ -168,8 +168,15 @@ login() {
                                 self.isLoading = false;
                                 alert('Lỗi lưu chỉ đạo: ' + (err?.message || err));
                             })
-                            .addOrUpdateDirection(self.currentDirectionTask.id, self.editingDirectionId, self.newDirectionText, self.currentUser, self.newDirectionDeadline);
+                            .addOrUpdateDirection(self.currentDirectionTask.id, self.editingDirectionId, self.newDirectionText, null, self.newDirectionDeadline, self._directionBaseText(self.editingDirectionId));
                     }
+                },
+
+                // Nội dung gốc của ý kiến chỉ đạo đang sửa (để máy chủ phát hiện người khác vừa sửa)
+                _directionBaseText(dirId) {
+                    if (!dirId || !this.currentDirectionTask) return null;
+                    const d = (this.currentDirectionTask.directionsList || []).find(x => String(x.id) === String(dirId));
+                    return d ? String(d.text || '') : null;
                 },
 
                 submitDirectionResponse(d) {
@@ -181,7 +188,9 @@ login() {
                     const payload = {
                         execStatus: this.directionResponseForm.execStatus || 'Đang thực hiện',
                         responseText: this.directionResponseForm.responseText.trim(),
-                        verifyDone: false
+                        verifyDone: false,
+                        baseResponseAt: d.responseAt || '',
+                        baseExecStatus: d.execStatus || ''
                     };
                     if (typeof google !== 'undefined' && google.script && google.script.run) {
                         self.isLoading = true;
@@ -202,7 +211,7 @@ login() {
                                 self.isLoading = false;
                                 alert('Lỗi gửi báo cáo chỉ đạo: ' + (err?.message || err));
                             })
-                            .respondToDirectionInSheet(self.currentDirectionTask.id, d.id, payload, self.currentUser);
+                            .respondToDirectionInSheet(self.currentDirectionTask.id, d.id, payload);
                     }
                 },
 
@@ -299,7 +308,7 @@ login() {
                                 self.isLoading = false;
                                 alert('Lỗi xác nhận chỉ đạo: ' + (err?.message || err));
                             })
-                            .respondToDirectionInSheet(task.id, d.id, { verifyDone: true }, self.currentUser);
+                            .respondToDirectionInSheet(task.id, d.id, { verifyDone: true, baseResponseAt: d.responseAt || '', baseExecStatus: d.execStatus || '' });
                     }
                 },
 
@@ -348,6 +357,7 @@ login() {
                         return;
                     }
                     this.currentChecklistTask = task;
+                    this._checklistBase = JSON.stringify(task.checklist || []);
                     if (!this.currentChecklistTask.checklist) this.currentChecklistTask.checklist = [];
                     this.newChecklistItem = '';
                     this.editingChecklistIndex = null;
@@ -403,7 +413,24 @@ login() {
 
                 saveChecklist() {
                     if (typeof google !== 'undefined' && google.script && google.script.run) {
-                        google.script.run.updateChecklistInSheet(this.currentChecklistTask.id, this.currentChecklistTask.checklist, this.currentUser);
+                        const self = this;
+                        const task = this.currentChecklistTask;
+                        const newJson = JSON.stringify(task.checklist || []);
+                        const base = (typeof this._checklistBase === 'string') ? this._checklistBase : null;
+                        const items = JSON.parse(newJson);
+                        // Lần sửa tiếp theo dựa trên bản vừa gửi; các lần lưu được gửi lần lượt theo đúng thứ tự
+                        this._checklistBase = newJson;
+                        const prev = this._checklistQueue || Promise.resolve();
+                        this._checklistQueue = prev.then(() => new Promise(resolve => {
+                            google.script.run
+                                .withSuccessHandler(function() { resolve(); })
+                                .withFailureHandler(function(err) {
+                                    resolve();
+                                    alert((err && err.message) || err);
+                                    self.loadDataFromSheets();
+                                })
+                                .updateChecklistInSheet(task.id, items, base);
+                        }));
                     }
                 },
 
@@ -2273,6 +2300,7 @@ login() {
                     ['title', 'lead', 'collab', 'deadline', 'actualDate', 'priority', 'status', 'result', 'product', 'issues', 'solution'].forEach(k => {
                         orig[k] = (task[k] === undefined || task[k] === null) ? '' : String(task[k]);
                     });
+                    orig.checklist = JSON.stringify(task.checklist || []);
                     this.editForm._orig = orig;
                     this.showEditModal = true;
                 },

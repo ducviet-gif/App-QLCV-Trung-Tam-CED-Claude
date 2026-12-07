@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Hệ thống Quản Lý Kế Hoạch & Nhiệm Vụ - Cục / Trung Tâm</title>
     <!-- Tailwind CSS -->
-    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.tailwindcss.com/3.4.17"></script>
     <!-- Alpine.js -->
     <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.17.6/dist/cdn.min.js"></script>
     <!-- FontAwesome -->
@@ -228,7 +228,7 @@
 
                         <!-- CHỈ ADMIN MỚI THẤY NÚT TẢI LẠI SHEETS -->
                         <template x-if="currentUser.role === 'Admin'">
-                            <button @click="loadDataFromSheets()" class="p-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition" title="Tải lại từ Google Sheets (Chỉ Admin)">
+                            <button @click="loadDataFromSheets(null, true)" class="p-2 bg-white/10 hover:bg-white/20 text-white rounded-lg text-xs font-semibold flex items-center gap-1.5 transition" title="Tải lại từ Google Sheets (Chỉ Admin)">
                                 <i class="fa-solid fa-rotate text-sm"></i>
                                 <span class="hidden lg:inline">Tải lại Sheets</span>
                             </button>

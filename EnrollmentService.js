@@ -436,6 +436,101 @@ function fetchEnrollmentData_() {
   return result;
 }
 
+
+function tsKeyPart_(v) {
+  return String(v === undefined || v === null ? '' : v).trim().toUpperCase();
+}
+
+/**
+ * Ghi danh sách vào sheet tuyển sinh theo kiểu cập nhật-hoặc-thêm, khóa = keyFn + năm.
+ * - Dòng đã có: chỉ ghi đè các ô có giá trị mới (ô trống giữ nguyên); keepIfEmptyJson: cột JSON "[]" coi như trống.
+ * - Dòng chưa có: thêm mới ở cuối.
+ * Trả về số dòng thêm / cập nhật và số khóa đang bị trùng sẵn theo từng năm (không tự xóa).
+ */
+function upsertTsRows_(sheet, list, year, nowStr, uName, keyFn, keepIfEmptyJson) {
+  const data = sheet.getDataRange().getValues();
+  const headers = data[0].map(h => String(h).trim());
+  if (!headers.includes('year')) {
+    sheet.getRange(1, headers.length + 1).setValue('year');
+    headers.push('year');
+  }
+  const yIdx = headers.indexOf('year');
+  const width = headers.length;
+
+  // Chỉ mục dòng hiện có + đếm trùng sẵn
+  const keyRow = {};
+  const seen = {};
+  const duplicates = {};
+  for (let i = 1; i < data.length; i++) {
+    const row = data[i];
+    while (row.length < width) row.push('');
+    const base = keyFn(null, headers, row);
+    if (!base || base.split('|')[0] === '') continue;
+    const y = tsRowYear_(row, yIdx);
+    const k = base + '#' + y;
+    if (seen[k]) {
+      duplicates[y] = (duplicates[y] || 0) + 1;
+    } else {
+      seen[k] = true;
+      keyRow[k] = i; // dòng đầu tiên của khóa
+    }
+  }
+
+  const isEmptyVal = (h, v) => {
+    if (v === undefined || v === null || v === '') return true;
+    if (keepIfEmptyJson.indexOf(h) !== -1) {
+      if (Array.isArray(v)) return v.length === 0;
+      if (String(v).trim() === '[]') return true;
+    }
+    return false;
+  };
+
+  const changedIdx = [];
+  const appendRows = [];
+  list.forEach(obj => {
+    if (!obj) return;
+    obj.year = year;
+    obj.updatedAt = nowStr;
+    obj.updatedBy = uName;
+    const k = keyFn(obj, headers, null) + '#' + year;
+    const existingIdx = keyRow[k];
+    if (existingIdx !== undefined) {
+      const row = data[existingIdx];
+      headers.forEach((h, c) => {
+        if (h === 'id' && String(row[c] || '').trim() !== '') return; // giữ mã bản ghi đang có
+        if (isEmptyVal(h, obj[h])) return;
+        row[c] = tsCellValue_(obj[h]);
+      });
+      if (changedIdx.indexOf(existingIdx) === -1) changedIdx.push(existingIdx);
+    } else {
+      const newRow = headers.map(h => {
+        const v = obj[h];
+        if (keepIfEmptyJson.indexOf(h) !== -1 && (v === undefined || v === null || v === '')) return '[]';
+        return tsCellValue_(v);
+      });
+      appendRows.push(newRow);
+      keyRow[k] = -1; // tránh thêm trùng nếu file nhập có 2 dòng cùng khóa
+    }
+  });
+
+  // Ghi các dòng cập nhật: gom thành một khối nếu vùng đó không chứa công thức, ngược lại ghi từng dòng
+  if (changedIdx.length > 0) {
+    const minI = Math.min.apply(null, changedIdx);
+    const maxI = Math.max.apply(null, changedIdx);
+    const block = sheet.getRange(minI + 1, 1, maxI - minI + 1, width);
+    const hasFormula = block.getFormulas().some(r => r.some(f => f));
+    if (!hasFormula) {
+      block.setValues(data.slice(minI, maxI + 1).map(r => r.slice(0, width)));
+    } else {
+      changedIdx.forEach(i => sheet.getRange(i + 1, 1, 1, width).setValues([data[i].slice(0, width)]));
+    }
+  }
+  if (appendRows.length > 0) {
+    sheet.getRange(sheet.getLastRow() + 1, 1, appendRows.length, width).setValues(appendRows);
+  }
+  return { inserted: appendRows.length, updated: changedIdx.length, duplicates: duplicates };
+}
+
 /**
  * Nhap du lieu dong loat cho mot nam tu Excel (Contracts & Wishes)
  */
@@ -452,59 +547,43 @@ function batchImportTsYearData(token, year, contractsList, wishesList, _clientUs
     let countContracts = 0;
     let countWishes = 0;
 
-    // 1. Luu hop dong
+    // Nhập dữ liệu năm: CẬP NHẬT dòng đã có (khớp mã trường + năm), chỉ THÊM dòng chưa có.
+    // Ô để trống trong file nhập không xóa dữ liệu đang có (giữ lịch sử tiến độ, danh sách trường con...).
+    let updatedContracts = 0;
+    let updatedWishes = 0;
+    let duplicateReport = {};
+
+    // 1. Hợp đồng
     if (contractsList && contractsList.length > 0) {
       const cSheet = getTsContractsSheet_(ss);
-      const cData = cSheet.getDataRange().getValues();
-      let cHeaders = cData[0].map(h => String(h).trim());
-      if (!cHeaders.includes('year')) {
-        cSheet.getRange(1, cHeaders.length + 1).setValue('year');
-        cHeaders.push('year');
-      }
-
-      const rowsToAppend = contractsList.map(c => {
-        c.year = year;
-        c.updatedAt = nowStr;
-        c.updatedBy = uName;
-        return cHeaders.map(h => {
-          const val = c[h];
-          if ((h === 'progressHistory' || h === 'childSchoolCodes') && (val === undefined || val === null || val === '')) return '[]';
-          return tsCellValue_(val);
-        });
-      });
-
-      if (rowsToAppend.length > 0) {
-        cSheet.getRange(cSheet.getLastRow() + 1, 1, rowsToAppend.length, cHeaders.length).setValues(rowsToAppend);
-        countContracts = rowsToAppend.length;
-      }
+      const r = upsertTsRows_(cSheet, contractsList, year, nowStr, uName,
+        (obj, hdr, row) => tsKeyPart_(obj ? obj.schoolCode : row[hdr.indexOf('schoolCode')]),
+        ['progressHistory', 'childSchoolCodes']);
+      countContracts = r.inserted;
+      updatedContracts = r.updated;
+      duplicateReport = r.duplicates;
     }
 
-    // 2. Luu nguyen vong
+    // 2. Số liệu gốc nguyện vọng (khớp mã trường + đơn vị mẹ + năm)
     if (wishesList && wishesList.length > 0) {
       const wSheet = getTsWishesSheet_(ss);
-      const wData = wSheet.getDataRange().getValues();
-      let wHeaders = wData[0].map(h => String(h).trim());
-      if (!wHeaders.includes('year')) {
-        wSheet.getRange(1, wHeaders.length + 1).setValue('year');
-        wHeaders.push('year');
-      }
-
-      const rowsToAppend = wishesList.map(w => {
-        w.year = year;
-        w.updatedAt = nowStr;
-        w.updatedBy = uName;
-        return wHeaders.map(h => tsCellValue_(w[h]));
-      });
-
-      if (rowsToAppend.length > 0) {
-        wSheet.getRange(wSheet.getLastRow() + 1, 1, rowsToAppend.length, wHeaders.length).setValues(rowsToAppend);
-        countWishes = rowsToAppend.length;
-      }
+      const r = upsertTsRows_(wSheet, wishesList, year, nowStr, uName,
+        (obj, hdr, row) => obj
+          ? tsKeyPart_(obj.schoolCode) + '|' + tsKeyPart_(obj.parentCode)
+          : tsKeyPart_(row[hdr.indexOf('schoolCode')]) + '|' + tsKeyPart_(row[hdr.indexOf('parentCode')]),
+        []);
+      countWishes = r.inserted;
+      updatedWishes = r.updated;
     }
 
     clearTsCaches_();
+    try {
+      logSystemAction_('Hợp đồng tuyển sinh', 'NAM_' + year, 'Nhập dữ liệu năm ' + year,
+        'Hợp đồng: thêm ' + countContracts + ', cập nhật ' + updatedContracts + ' | Số liệu gốc: thêm ' + countWishes + ', cập nhật ' + updatedWishes, currentUser);
+    } catch (eLog) {}
 
-    return { success: true, countContracts: countContracts, countWishes: countWishes };
+    return { success: true, countContracts: countContracts, countWishes: countWishes,
+      updatedContracts: updatedContracts, updatedWishes: updatedWishes, existingDuplicates: duplicateReport };
   } catch (err) {
     return { success: false, error: err.toString() };
   }

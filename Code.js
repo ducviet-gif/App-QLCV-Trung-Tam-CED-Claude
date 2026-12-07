@@ -220,11 +220,19 @@ function include(filename) {
 /**
  * 1. Lấy toàn bộ dữ liệu từ Sheet (Tự động nhận diện cột linh hoạt và không báo lỗi biến)
  */
-function fetchAllAppData(token) {
+function fetchAllAppData(token, forceRefresh) {
   const user = requireUser_(token);
-  const raw = buildRawAppData_();
+  const t0 = Date.now();
+  // Chỉ Admin được yêu cầu đọc lại trực tiếp từ Google Sheet (bỏ qua bộ đệm)
+  const force = !!forceRefresh && isAdminRoleServer_(user);
+  const got = getRawAppDataCached_(force);
+  const raw = got.raw;
   if (!raw || !raw.success) return raw;
-  return scopeAppDataForUser_(raw, user);
+  const result = scopeAppDataForUser_(raw, user);
+  const ms = Date.now() - t0;
+  console.log('fetchAllAppData: ' + got.cache + ' ' + ms + 'ms');
+  result.loadInfo = { cache: got.cache, ms: ms };
+  return result;
 }
 
 /**
