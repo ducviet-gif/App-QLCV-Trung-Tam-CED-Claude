@@ -9,7 +9,7 @@
 // Bật mã hóa mật khẩu khi đưa bản này lên link /exec chính thức.
 // Khi còn thử trên link Dev (dùng chung bảng tính với link /exec bản cũ) để false:
 // máy chủ vẫn nhận cả mật khẩu đã mã hóa lẫn chưa mã hóa, nhưng không ghi mật khẩu mã hóa vào bảng tính.
-const PASSWORD_HASH_ENABLED_ = false;
+const PASSWORD_HASH_ENABLED_ = true;
 
 const SESSION_PREFIX_ = 'SESS_';
 const SESSION_TTL_SHORT_MS_ = 12 * 60 * 60 * 1000;     // 12 giờ
