@@ -41,7 +41,7 @@ isLoggedIn: false,
 
                 mainTab: 'work',
                 contractTabSub: 'OUT',
-                currentTheme: 'indigo',
+                currentTheme: 'ced',
                 isDarkMode: false,
                 currentMonth: 10,
                 currentWeek: 40,
@@ -80,6 +80,7 @@ isLoggedIn: false,
                 },
 
                 themes: {
+                    ced: { name: 'Xanh CED', headerBg: 'bg-[#0B2E4A]', subHeaderBg: 'bg-[#0B2E4A]', dotColor: 'bg-[#0B5FA5]', buttonPrimary: 'bg-[#0B5FA5] hover:bg-[#094E89]' },
                     indigo: { name: '1. Xanh Navy', headerBg: 'bg-indigo-900', subHeaderBg: 'bg-indigo-950', dotColor: 'bg-indigo-600', buttonPrimary: 'bg-indigo-600 hover:bg-indigo-700' },
                     emerald: { name: '2. Xanh Lá Ngọc', headerBg: 'bg-emerald-900', subHeaderBg: 'bg-emerald-950', dotColor: 'bg-emerald-600', buttonPrimary: 'bg-emerald-600 hover:bg-emerald-700' },
                     burgundy: { name: '3. Đỏ Rượu Vang', headerBg: 'bg-rose-950', subHeaderBg: 'bg-stone-900', dotColor: 'bg-rose-700', buttonPrimary: 'bg-rose-700 hover:bg-rose-800' },
@@ -790,9 +791,8 @@ isLoggedIn: false,
                     if (!savedTheme && this.currentUser && this.currentUser.theme) {
                         savedTheme = this.currentUser.theme;
                     }
-                    if (savedTheme && this.themes[savedTheme]) {
-                        this.currentTheme = savedTheme;
-                    }
+                    // v26: giao diện dùng chung một bộ màu CED cho mọi người (bỏ bảng chọn 10 màu)
+                    this.currentTheme = 'ced';
                     if (typeof this.applyDarkMode === 'function') this.applyDarkMode();
                 },
 
