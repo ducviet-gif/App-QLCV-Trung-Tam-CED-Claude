@@ -697,14 +697,33 @@
                         </div>
 
                         <!-- THANH KÉO NGANG TRÊN CÙNG (ĐỒNG BỘ 2 CHIỀU VỚI BẢNG) -->
-                        <div id="work-table-top-scroll" class="top-scroll-bar w-full border-b border-slate-200 bg-slate-50/70"
+                        <!-- v26: DẠNG THẺ TRÊN ĐIỆN THOẠI -->
+                        <div class="md:hidden p-3 space-y-2.5">
+                            <template x-for="row in displayWorkRows" :key="'m_' + row.rowKey">
+                                <div class="border border-slate-200 rounded-[14px] p-3.5 bg-white space-y-2" :class="row.isSubtaskRow && 'ml-4 bg-purple-50/40'">
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[13px] font-semibold" :class="getStatusBadgeClass(row.task.status)" x-text="row.task.status"></span>
+                                        <span class="text-[13px] font-semibold whitespace-nowrap" :class="row.task.deadline ? 'text-slate-600' : 'text-slate-400'" x-text="formatDateDisplay(row.task.deadline) || 'Không có hạn'"></span>
+                                    </div>
+                                    <div class="text-[15px] font-semibold leading-snug text-slate-900" :class="row.task.status === 'Hủy' && 'line-through text-slate-400'" x-text="row.task.title"></div>
+                                    <div class="text-[13px] text-slate-500"><span x-text="row.task.lead || ''"></span><span x-show="row.task.department"> · </span><span x-text="row.task.department || ''"></span></div>
+                                    <div class="flex gap-2 pt-1">
+                                        <template x-if="canEditTask(row.task)">
+                                            <button type="button" @click="openEditTaskModal(row.task)" class="flex-1 h-11 rounded-[10px] bg-[#0B5FA5] text-white text-sm font-semibold">Cập nhật</button>
+                                        </template>
+                                        <button type="button" @click="openDirectionModal(row.task)" class="h-11 px-4 rounded-[10px] border border-slate-300 text-sm font-semibold text-slate-700">Chỉ đạo</button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                        <div id="work-table-top-scroll" class="hidden md:block top-scroll-bar w-full border-b border-slate-200 bg-slate-50/70"
                              @scroll="syncHorizontalScroll('work', 'top', $event)"
                              x-init="$nextTick(() => updateTopScrollWidths())"
                              title="Kéo ngang nhanh để xem toàn bộ thông tin nhiệm vụ">
                             <div id="work-table-top-scroll-inner" style="height: 1px;"></div>
                         </div>
 
-                        <div id="work-table-scroll" class="overflow-x-auto custom-scroll w-full" @scroll="syncHorizontalScroll('work', 'bottom', $event)">
+                        <div id="work-table-scroll" class="hidden md:block overflow-x-auto custom-scroll w-full" @scroll="syncHorizontalScroll('work', 'bottom', $event)">
                             <table class="text-left border-collapse text-xs" style="min-width: 100%; width: max-content; table-layout: fixed;">
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-700 border-b border-slate-300 font-semibold select-none">
@@ -1213,14 +1232,33 @@
                         </div>
 
                         <!-- THANH KÉO NGANG TRÊN CÙNG (ĐỒNG BỘ 2 CHIỀU VỚI BẢNG VIỆC CỦA TÔI) -->
-                        <div id="personal-table-top-scroll" class="top-scroll-bar w-full border-b border-slate-200 bg-slate-50/70"
+                        <!-- v26: DẠNG THẺ TRÊN ĐIỆN THOẠI -->
+                        <div class="md:hidden p-3 space-y-2.5">
+                            <template x-for="task in paginatedPersonalTasks" :key="'pm_' + task.id">
+                                <div class="border border-slate-200 rounded-[14px] p-3.5 bg-white space-y-2" >
+                                    <div class="flex items-center justify-between gap-2">
+                                        <span class="px-2.5 py-0.5 rounded-full text-[13px] font-semibold" :class="getStatusBadgeClass(task.status)" x-text="task.status"></span>
+                                        <span class="text-[13px] font-semibold whitespace-nowrap" :class="task.deadline ? 'text-slate-600' : 'text-slate-400'" x-text="formatDateDisplay(task.deadline) || 'Không có hạn'"></span>
+                                    </div>
+                                    <div class="text-[15px] font-semibold leading-snug text-slate-900" :class="task.status === 'Hủy' && 'line-through text-slate-400'" x-text="task.title"></div>
+                                    <div class="text-[13px] text-slate-500"><span x-text="task.lead || ''"></span><span x-show="task.department"> · </span><span x-text="task.department || ''"></span></div>
+                                    <div class="flex gap-2 pt-1">
+                                        <template x-if="canEditTask(task)">
+                                            <button type="button" @click="openEditTaskModal(task)" class="flex-1 h-11 rounded-[10px] bg-[#0B5FA5] text-white text-sm font-semibold">Cập nhật</button>
+                                        </template>
+                                        <button type="button" @click="openDirectionModal(task)" class="h-11 px-4 rounded-[10px] border border-slate-300 text-sm font-semibold text-slate-700">Chỉ đạo</button>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                        <div id="personal-table-top-scroll" class="hidden md:block top-scroll-bar w-full border-b border-slate-200 bg-slate-50/70"
                              @scroll="syncHorizontalScroll('personal', 'top', $event)"
                              x-init="$nextTick(() => updateTopScrollWidths())"
                              title="Kéo ngang nhanh để xem toàn bộ thông tin nhiệm vụ">
                             <div id="personal-table-top-scroll-inner" style="height: 1px;"></div>
                         </div>
 
-                        <div id="personal-table-scroll" class="overflow-x-auto custom-scroll w-full" @scroll="syncHorizontalScroll('personal', 'bottom', $event)">
+                        <div id="personal-table-scroll" class="hidden md:block overflow-x-auto custom-scroll w-full" @scroll="syncHorizontalScroll('personal', 'bottom', $event)">
                             <table class="text-left border-collapse text-xs" style="min-width: 100%; width: max-content; table-layout: fixed;">
                                 <thead>
                                     <tr class="bg-slate-100 text-slate-700 border-b border-slate-300 font-semibold select-none">

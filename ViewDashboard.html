@@ -274,9 +274,9 @@
                             </td>
                             <td class="p-2.5 text-center font-medium border-r border-slate-200" :class="d.pendingOverdue > 0 ? 'text-rose-600 font-bold' : 'text-slate-600'" x-text="d.pendingOverdueRate"></td>
                             <td class="p-2.5 border-r border-slate-200">
-                                <div class="flex items-center gap-2" x-data="{ get p() { return d.total ? Math.round(((Number(d.doneOnTime) || 0) + (Number(d.doneLate) || 0)) * 100 / d.total) : 0; } }">
-                                    <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-2 rounded-full" :class="d.pendingOverdue > 0 ? 'bg-[#B42318]' : 'bg-[#0E7A45]'" :style="'width:' + p + '%'"></div></div>
-                                    <span class="w-10 text-right font-semibold tabular-nums" x-text="p + '%'"></span>
+                                <div class="flex items-center gap-2">
+                                    <div class="flex-1 h-2 rounded-full bg-slate-100 overflow-hidden"><div class="h-2 rounded-full" :class="d.pendingOverdue > 0 ? 'bg-[#B42318]' : 'bg-[#0E7A45]'" :style="'width:' + (d.total ? Math.round(((Number(d.doneOnTime) || 0) + (Number(d.doneLate) || 0)) * 100 / d.total) : 0) + '%'"></div></div>
+                                    <span class="w-10 text-right font-semibold tabular-nums" x-text="(d.total ? Math.round(((Number(d.doneOnTime) || 0) + (Number(d.doneLate) || 0)) * 100 / d.total) : 0) + '%'"></span>
                                 </div>
                             </td>
                             <td class="p-2.5 text-[11px] text-slate-500" x-text="d.note || ''"></td>

@@ -148,7 +148,7 @@
         .ced-bottomnav {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: 64px;
             background: #FFFFFF; border-top: 1px solid var(--ced-line);
-            display: grid; grid-template-columns: repeat(4, minmax(0, 1fr));
+            display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
             padding-bottom: env(safe-area-inset-bottom, 0px);
         }
         .ced-bottomnav button {
@@ -196,6 +196,25 @@
         body [class*="bg-gradient-to"][class*="from-amber-50"] { background-color: #FFFAF2; }
         body [class*="bg-gradient-to"][class*="from-rose-50"] { background-color: #FFF7F6; }
         body .backdrop-blur-sm, body .backdrop-blur, body .backdrop-blur-md { backdrop-filter: none; }
+
+        /* ==================== ĐIỆN THOẠI (DƯỚI 768px) ==================== */
+        @media (max-width: 767px) {
+            body input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+            body select,
+            body textarea { font-size: 16px !important; }
+            /* Cửa sổ nhập liệu chiếm toàn màn hình, nút to dễ bấm */
+            .fixed.inset-0:has(> .bg-white.rounded-2xl),
+            .fixed.inset-0:has(> .bg-white.rounded-xl) { padding: 0 !important; align-items: stretch !important; }
+            .fixed.inset-0 > .bg-white.rounded-2xl,
+            .fixed.inset-0 > .bg-white.rounded-xl {
+                width: 100% !important; max-width: 100% !important;
+                height: 100dvh !important; max-height: 100dvh !important;
+                border-radius: 0 !important; margin: 0 !important;
+                display: flex; flex-direction: column; overflow-y: auto;
+            }
+            .fixed.inset-0 > .bg-white button { min-height: 40px; }
+            main h2, main h3 { line-height: 1.3; }
+        }
 
         /* Ô hiển thị text xuống dòng chuẩn đẹp, không bẻ vụn chữ cái */
         .cell-text-wrap { 

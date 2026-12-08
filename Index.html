@@ -122,7 +122,7 @@
     <template x-if="isLoggedIn">
         <div class="flex min-h-screen" x-data="{ sidebarOpen: false, adminOpen: false }" @keydown.escape.window="sidebarOpen = false">
             <!-- ==================== THANH ĐIỀU HƯỚNG TRÁI (v26) ==================== -->
-            <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false" class="fixed inset-0 bg-slate-900/50 z-40 lg:hidden"></div>
+            <div x-show="sidebarOpen" x-cloak @click="sidebarOpen = false" class="fixed inset-0 bg-slate-900/50 z-[48] lg:hidden"></div>
             <aside class="ced-sidebar no-print" :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full lg:translate-x-0'" aria-label="Điều hướng chính">
                 <div class="flex items-center gap-2.5 px-2 pb-3">
                     <div class="bg-white rounded-lg w-10 h-10 flex items-center justify-center shrink-0 font-extrabold text-[13px]" style="color:#0B5FA5">CED</div>
@@ -321,9 +321,9 @@
 
             <!-- THANH ĐIỀU HƯỚNG DƯỚI ĐÁY TRÊN ĐIỆN THOẠI -->
             <nav class="ced-bottomnav md:hidden no-print" aria-label="Điều hướng nhanh">
-                <button type="button" @click="mainTab = hasMenuAccess('dashboard') ? 'dashboard' : 'stats'" :class="(mainTab === 'dashboard' || mainTab === 'stats') && 'is-active'"><i class="fa-solid fa-gauge-high"></i><span>Điều hành</span></button>
-                <button type="button" @click="mainTab = 'work'" :class="mainTab === 'work' && 'is-active'"><i class="fa-solid fa-list-check"></i><span>Công việc</span></button>
-                <button type="button" @click="mainTab = 'personal'" :class="mainTab === 'personal' && 'is-active'"><i class="fa-solid fa-user-check"></i><span>Của tôi</span></button>
+                <button type="button" x-show="hasMenuAccess('dashboard') || hasMenuAccess('stats')" @click="mainTab = hasMenuAccess('dashboard') ? 'dashboard' : 'stats'" :class="(mainTab === 'dashboard' || mainTab === 'stats') && 'is-active'"><i class="fa-solid fa-gauge-high"></i><span>Điều hành</span></button>
+                <button type="button" x-show="hasMenuAccess('work')" @click="mainTab = 'work'" :class="mainTab === 'work' && 'is-active'"><i class="fa-solid fa-list-check"></i><span>Công việc</span></button>
+                <button type="button" x-show="hasMenuAccess('personal')" @click="mainTab = 'personal'" :class="mainTab === 'personal' && 'is-active'"><i class="fa-solid fa-user-check"></i><span>Của tôi</span></button>
                 <button type="button" @click="sidebarOpen = true" :class="['contracts','enrollment','projects'].includes(mainTab) && 'is-active'"><i class="fa-solid fa-bars"></i><span>Thêm</span></button>
             </nav>
         </div>
