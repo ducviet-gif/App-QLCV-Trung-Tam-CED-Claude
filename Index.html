@@ -128,7 +128,7 @@
                     <div class="bg-white rounded-lg w-10 h-10 flex items-center justify-center shrink-0 font-extrabold text-[13px]" style="color:#0B5FA5">CED</div>
                     <div class="leading-tight min-w-0">
                         <div class="text-sm font-bold text-white truncate">Trung tâm CED</div>
-                        <div class="text-[13px]" style="color:#9FB6CC">Quản lý kế hoạch &amp; nhiệm vụ</div>
+                        <div class="text-[13px]" style="color:#9FB6CC">Quản lý công việc</div>
                     </div>
                     <button type="button" @click="sidebarOpen = false" class="ml-auto lg:hidden w-9 h-9 rounded-lg text-white/80 hover:bg-white/10" aria-label="Đóng menu"><i class="fa-solid fa-xmark"></i></button>
                 </div>
@@ -221,7 +221,7 @@
             <!-- ==================== VÙNG NỘI DUNG ==================== -->
             <div class="ced-content">
                 <header class="ced-topbar no-print">
-                    <button type="button" @click="sidebarOpen = true" class="ced-icon-btn lg:hidden" aria-label="Mở menu"><i class="fa-solid fa-bars"></i></button>
+                    <button type="button" @click="sidebarOpen = true" class="ced-icon-btn ced-menu-btn" aria-label="Mở menu"><i class="fa-solid fa-bars"></i></button>
                     <div class="min-w-0 flex-1">
                         <div class="text-[13px] leading-tight" style="color:#5B6B7F" x-text="currentUser.dept || 'Trung tâm CED'"></div>
                         <h1 class="text-base sm:text-lg font-bold leading-tight truncate" style="color:#14212E" x-text="({ dashboard: 'Điều hành Trung tâm', work: 'Danh sách công việc', personal: 'Việc của tôi', stats: 'Báo cáo thống kê', contracts: 'Hợp đồng', enrollment: 'HĐ tuyển sinh', projects: 'Dự án CNTT' })[mainTab] || 'Hệ thống quản lý'"></h1>
@@ -320,7 +320,7 @@
             </div>
 
             <!-- THANH ĐIỀU HƯỚNG DƯỚI ĐÁY TRÊN ĐIỆN THOẠI -->
-            <nav class="ced-bottomnav md:hidden no-print" aria-label="Điều hướng nhanh">
+            <nav class="ced-bottomnav no-print" aria-label="Điều hướng nhanh">
                 <button type="button" x-show="hasMenuAccess('dashboard') || hasMenuAccess('stats')" @click="mainTab = hasMenuAccess('dashboard') ? 'dashboard' : 'stats'" :class="(mainTab === 'dashboard' || mainTab === 'stats') && 'is-active'"><i class="fa-solid fa-gauge-high"></i><span>Điều hành</span></button>
                 <button type="button" x-show="hasMenuAccess('work')" @click="mainTab = 'work'" :class="mainTab === 'work' && 'is-active'"><i class="fa-solid fa-list-check"></i><span>Công việc</span></button>
                 <button type="button" x-show="hasMenuAccess('personal')" @click="mainTab = 'personal'" :class="mainTab === 'personal' && 'is-active'"><i class="fa-solid fa-user-check"></i><span>Của tôi</span></button>

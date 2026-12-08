@@ -119,6 +119,7 @@
             min-height: 40px; padding: 0 10px; border-radius: 10px;
             font-size: 14px; font-weight: 500; color: #DCE7F2; background: transparent; cursor: pointer;
         }
+        .ced-nav-item > span:not(.ced-nav-count) { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
         .ced-nav-item:hover { background: rgba(255, 255, 255, .08); color: #FFFFFF; }
         .ced-nav-item.is-active { background: #FFFFFF; color: var(--ced-nav); font-weight: 600; }
         .ced-nav-item i { width: 18px; text-align: center; font-size: 14px; opacity: .9; }
@@ -148,7 +149,7 @@
         .ced-bottomnav {
             position: fixed; left: 0; right: 0; bottom: 0; z-index: 45; height: 64px;
             background: #FFFFFF; border-top: 1px solid var(--ced-line);
-            display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+            display: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
             padding-bottom: env(safe-area-inset-bottom, 0px);
         }
         .ced-bottomnav button {
@@ -157,7 +158,9 @@
         }
         .ced-bottomnav button i { font-size: 18px; }
         .ced-bottomnav button.is-active { color: var(--ced-primary); font-weight: 700; }
+        @media (min-width: 1024px) { .ced-menu-btn { display: none !important; } }
         @media (max-width: 767px) {
+            .ced-bottomnav { display: grid; }
             .ced-content main { padding-bottom: 84px !important; }
             .ced-topbar { padding: 0 12px; }
         }
