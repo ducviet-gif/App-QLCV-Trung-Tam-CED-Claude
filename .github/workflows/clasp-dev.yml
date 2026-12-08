@@ -52,6 +52,18 @@ jobs:
           grep -q '"scriptId": "1RfqBSgk9E6GW09BXbrlKci4bvD0gsdlBUcl9frt4bihuVbIYxlp3woeJ"' .clasp.json \
             || { echo "::error::.clasp.json không trỏ tới Script ID của dự án"; exit 1; }
 
+      - name: Chẩn đoán quyền (không in email hay tên dự án)
+        continue-on-error: true
+        run: |
+          OUT=$(clasp list 2>&1 || true)
+          echo "Số dòng trả về từ clasp list: $(printf '%s\n' "$OUT" | wc -l)"
+          if printf '%s' "$OUT" | grep -q 1RfqBSgk9E6GW09BXbrlKci4bvD0gsdlBUcl9frt4bihuVbIYxlp3woeJ; then
+            echo "Tài khoản đăng nhập NHÌN THẤY script của app"
+          else
+            echo "Tài khoản đăng nhập KHÔNG nhìn thấy script của app"
+            printf '%s\n' "$OUT" | grep -iE "error|permission|enable|api" | head -5 || true
+          fi
+
       - name: Đẩy mã lên Dev (clasp push)
         run: clasp push --force
 
