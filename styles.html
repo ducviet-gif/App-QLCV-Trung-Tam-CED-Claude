@@ -181,6 +181,22 @@
         .ced-sticky-col { position: sticky; left: 0; z-index: 2; background: #FFFFFF; }
         body.dark-mode .ced-sticky-col { background: #131c2e; }
 
+        /* Bỏ chuyển sắc (gradient): khối đậm -> màu phẳng thống nhất, khối nhạt -> nền phẳng */
+        body [class*="bg-gradient-to"] { background-image: none !important; background-color: var(--ced-nav); }
+        body [class*="bg-gradient-to"][class*="from-"][class*="-400"],
+        body [class*="bg-gradient-to"][class*="from-"][class*="-500"],
+        body [class*="bg-gradient-to"][class*="from-"][class*="-600"] { background-color: var(--ced-primary); }
+        body [class*="bg-gradient-to"][class*="from-amber"],
+        body [class*="bg-gradient-to"][class*="from-orange"] { background-color: var(--ced-warn); }
+        body [class*="bg-gradient-to"][class*="from-rose-5"],
+        body [class*="bg-gradient-to"][class*="from-red"] { background-color: var(--ced-bad); }
+        body [class*="bg-gradient-to"][class*="-50/"],
+        body [class*="bg-gradient-to"][class*="-50 to-"],
+        body [class*="bg-gradient-to"][class*="-50 via-"] { background-color: #FAFBFC; }
+        body [class*="bg-gradient-to"][class*="from-amber-50"] { background-color: #FFFAF2; }
+        body [class*="bg-gradient-to"][class*="from-rose-50"] { background-color: #FFF7F6; }
+        body .backdrop-blur-sm, body .backdrop-blur, body .backdrop-blur-md { backdrop-filter: none; }
+
         /* Ô hiển thị text xuống dòng chuẩn đẹp, không bẻ vụn chữ cái */
         .cell-text-wrap { 
             white-space: pre-line !important; 
