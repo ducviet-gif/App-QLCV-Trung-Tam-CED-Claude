@@ -1,0 +1,50 @@
+# Tự đẩy mã lên bản Dev (@HEAD) của Apps Script mỗi khi có commit mới trên nhánh giao-dien-moi.
+# CHỈ chạy "clasp push": KHÔNG tạo hay cập nhật Deployment /exec.
+# Cần secret CLASPRC_JSON = nội dung tệp .clasprc.json (tạo bằng "clasp login").
+name: Đẩy lên Apps Script Dev
+
+on:
+  push:
+    branches: [giao-dien-moi]
+  workflow_dispatch:
+
+concurrency:
+  group: clasp-dev
+  cancel-in-progress: false
+
+jobs:
+  push-dev:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Cài clasp
+        run: npm install -g @google/clasp@2.4.2
+
+      - name: Nạp thông tin đăng nhập clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          if [ -z "$CLASPRC_JSON" ]; then
+            echo "::error::Chưa có secret CLASPRC_JSON trong Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+
+      - name: Kiểm tra Script ID đúng dự án
+        run: |
+          grep -q '"scriptId": "1RfqBSgk9E6GW09BXbrlKci4bvD0gsdlBUcl9frt4bihuVbIYxlp3woeJ"' .clasp.json \
+            || { echo "::error::.clasp.json không trỏ tới Script ID của dự án"; exit 1; }
+
+      - name: Đẩy mã lên Dev (clasp push)
+        run: clasp push --force
+
+      - name: Xóa thông tin đăng nhập
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
