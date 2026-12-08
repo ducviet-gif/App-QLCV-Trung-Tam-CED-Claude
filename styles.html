@@ -166,6 +166,21 @@
         body.dark-mode .ced-icon-btn { background: #131c2e; border-color: #293548; color: #cbd5e1; }
         body.dark-mode .ced-sidebar { background: #08131F; }
 
+        /* Bệ biểu tượng: bỏ chuyển sắc, dùng nền nhạt theo nhóm màu trạng thái */
+        .icon-orb-3d[class*="bg-gradient"] { background-image: none !important; background-color: var(--ced-primary-soft) !important; color: var(--ced-primary) !important; }
+        .icon-orb-3d[class*="from-rose"], .icon-orb-3d[class*="from-red"] { background-color: var(--ced-bad-bg) !important; color: var(--ced-bad) !important; }
+        .icon-orb-3d[class*="from-emerald"], .icon-orb-3d[class*="from-green"], .icon-orb-3d[class*="from-teal"], .icon-orb-3d[class*="from-lime"] { background-color: var(--ced-ok-bg) !important; color: var(--ced-ok) !important; }
+        .icon-orb-3d[class*="from-amber"], .icon-orb-3d[class*="from-orange"], .icon-orb-3d[class*="from-yellow"] { background-color: var(--ced-warn-bg) !important; color: var(--ced-warn) !important; }
+        .icon-orb-3d[class*="from-purple"], .icon-orb-3d[class*="from-fuchsia"], .icon-orb-3d[class*="from-violet"], .icon-orb-3d[class*="from-pink"] { background-color: #F1EBFB !important; color: #6D3FC0 !important; }
+        .icon-orb-3d[class*="from-slate"], .icon-orb-3d[class*="from-gray"] { background-color: var(--ced-idle-bg) !important; color: var(--ced-idle) !important; }
+        body .font-extrabold { font-weight: 700; }
+
+        /* Số liệu bấm được trong bảng thống kê */
+        .ced-num { min-width: 40px; min-height: 32px; border-radius: 8px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+        .ced-num:hover { background: var(--ced-primary-soft) !important; text-decoration: underline; }
+        .ced-sticky-col { position: sticky; left: 0; z-index: 2; background: #FFFFFF; }
+        body.dark-mode .ced-sticky-col { background: #131c2e; }
+
         /* Ô hiển thị text xuống dòng chuẩn đẹp, không bẻ vụn chữ cái */
         .cell-text-wrap { 
             white-space: pre-line !important; 
