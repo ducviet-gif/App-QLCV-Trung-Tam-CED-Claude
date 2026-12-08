@@ -2287,6 +2287,20 @@ login() {
                     this.showEditModal = true;
                 },
 
+                // v26: Thêm nhanh nhiệm vụ Cấp 1 chỉ với tên, chủ trì, hạn; các trường khác lấy mặc định như form Giao nhiệm vụ
+                quickAddTask(title, lead, deadline) {
+                    const t = String(title || '').trim();
+                    if (!t) { this.showToast('Vui lòng nhập tên nhiệm vụ'); return false; }
+                    this.openCreateTaskModal();
+                    this.showEditModal = false;
+                    this.editForm.title = t;
+                    const l = String(lead || '').trim();
+                    if (l) this.editForm.lead = l;
+                    this.editForm.deadline = deadline || '';
+                    this.saveEditTask();
+                    return true;
+                },
+
                 openEditTaskModal(task) {
                     if (task && task._saving) { this.showToast('Nhiệm vụ đang được lưu, vui lòng chờ giây lát…'); return; }
                     this.editForm = JSON.parse(JSON.stringify(task));

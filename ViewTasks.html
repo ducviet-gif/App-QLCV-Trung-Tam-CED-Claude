@@ -382,12 +382,36 @@
 
                     </div>
 
+                    <!-- v26: LỌC MỘT CHẠM + THÊM NHANH NHIỆM VỤ -->
+                    <div class="flex flex-wrap items-center gap-2">
+                        <div role="group" aria-label="Lọc nhanh" class="flex flex-wrap bg-white border border-slate-300 rounded-[10px] p-[3px]">
+                            <button type="button" @click="workFilter.deadlineFilter = 'all'; workFilter.coordRole = 'all'" class="px-3 h-9 rounded-lg text-sm font-semibold" :class="workFilter.deadlineFilter === 'all' && workFilter.coordRole === 'all' ? 'bg-[#0B2E4A] text-white' : 'text-slate-600'">Tất cả</button>
+                            <button type="button" @click="workFilter.deadlineFilter = 'overdue'" class="px-3 h-9 rounded-lg text-sm font-semibold" :class="workFilter.deadlineFilter === 'overdue' ? 'bg-[#0B2E4A] text-white' : 'text-[#B42318]'">Quá hạn</button>
+                            <button type="button" @click="workFilter.deadlineFilter = 'due-soon'" class="px-3 h-9 rounded-lg text-sm font-semibold" :class="workFilter.deadlineFilter === 'due-soon' ? 'bg-[#0B2E4A] text-white' : 'text-[#A85808]'">Sắp hạn</button>
+                            <button type="button" @click="workFilter.coordRole = (workFilter.coordRole === 'host_dept' ? 'all' : 'host_dept')" class="px-3 h-9 rounded-lg text-sm font-semibold" :class="workFilter.coordRole === 'host_dept' ? 'bg-[#0B2E4A] text-white' : 'text-slate-600'">Phòng tôi chủ trì</button>
+                        </div>
+                    </div>
+
+                    <form x-data="{ qTitle: '', qLead: '', qDue: getDefaultDeadlinePlusDays(15) }"
+                          @submit.prevent="if (quickAddTask(qTitle, qLead, qDue)) { qTitle = ''; qLead = ''; qDue = getDefaultDeadlinePlusDays(15); }"
+                          class="bg-white border border-dashed border-[#9DBBD8] rounded-[14px] p-3 flex flex-wrap items-center gap-2" aria-label="Thêm nhanh nhiệm vụ">
+                        <input x-model="qTitle" type="text" placeholder="Thêm nhanh: gõ tên nhiệm vụ rồi Enter…" class="flex-[3_1_260px] h-10 px-3 text-sm border border-slate-300 rounded-[10px]" aria-label="Tên nhiệm vụ">
+                        <input x-model="qLead" type="text" list="ced-quick-lead" placeholder="Chủ trì (mặc định theo phòng)" class="flex-[1_1_180px] h-10 px-3 text-sm border border-slate-300 rounded-[10px]" aria-label="Chủ trì">
+                        <datalist id="ced-quick-lead">
+                            <template x-for="st in (config.staff || [])" :key="st.id || st.name">
+                                <option :value="st.name"></option>
+                            </template>
+                        </datalist>
+                        <input x-model="qDue" type="date" class="flex-[1_1_150px] h-10 px-3 text-sm border border-slate-300 rounded-[10px]" aria-label="Hạn hoàn thành">
+                        <button type="submit" class="ced-btn-primary">Thêm</button>
+                        <span class="basis-full text-[13px] text-slate-500">Phòng, loại việc và các thông tin khác lấy mặc định; bấm vào nhiệm vụ để bổ sung sau.</span>
+                    </form>
+
                     <!-- BỘ LỌC ĐA TIÊU CHÍ -->
                     <div class="bg-white rounded-xl shadow-sm border border-slate-200 p-3.5">
                         <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-b border-slate-100 pb-3">
                             <div class="flex items-center gap-2">
-                                <span class="w-3 h-6 rounded-full inline-block" :class="themes[currentTheme].dotColor"></span>
-                                <h2 class="text-base font-bold text-slate-800">Kế Hoạch & Tiến Độ Công Việc</h2>
+                                                                <h2 class="text-lg font-semibold text-slate-800">Kế hoạch và tiến độ công việc</h2>
                                 <template x-if="workFilter.quickBox && workFilter.quickBox !== 'all'">
                                     <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-bold shadow-2xs animate-in fade-in"
                                           :class="{
