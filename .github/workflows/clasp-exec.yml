@@ -1,10 +1,11 @@
-# Đưa lên bản CHÍNH THỨC (/exec): chỉ chạy khi đẩy tag dạng exec-v* (ví dụ exec-v26).
+# Đưa lên bản CHÍNH THỨC (/exec): chỉ chạy khi đẩy code lên nhánh release-exec (hoặc bấm Run workflow).
 # Luôn cập nhật vào Deployment ID cố định để giữ nguyên đường dẫn /exec cho toàn Trung tâm.
 name: Đưa lên bản chính thức /exec
 
 on:
   push:
-    tags: ['exec-v*']
+    branches: [release-exec]
+  workflow_dispatch:
 
 concurrency:
   group: clasp-exec
@@ -44,7 +45,7 @@ jobs:
         run: clasp push --force
 
       - name: Cập nhật Deployment cố định /exec
-        run: clasp create-deployment -i "$DEPLOYMENT_ID" -d "$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME" | cut -c1-100)"
+        run: clasp create-deployment -i "$DEPLOYMENT_ID" -d "$(git log -1 --format=%s | cut -c1-100)"
 
       - name: Xóa thông tin đăng nhập
         if: always()
