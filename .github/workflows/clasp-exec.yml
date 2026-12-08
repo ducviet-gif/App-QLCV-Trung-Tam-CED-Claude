@@ -1,0 +1,51 @@
+# Đưa lên bản CHÍNH THỨC (/exec): chỉ chạy khi đẩy tag dạng exec-v* (ví dụ exec-v26).
+# Luôn cập nhật vào Deployment ID cố định để giữ nguyên đường dẫn /exec cho toàn Trung tâm.
+name: Đưa lên bản chính thức /exec
+
+on:
+  push:
+    tags: ['exec-v*']
+
+concurrency:
+  group: clasp-exec
+  cancel-in-progress: false
+
+env:
+  SCRIPT_ID: 1RfqBSgk9E6GW09BXbrlKci4bvD0gsdlBUcl9frt4bihuVbIYxlp3woeJ
+  DEPLOYMENT_ID: AKfycbzFB-xVJVJu4JhNLbFYO0ue9095Fx0sFVkX7jhiQl2ddTfWt0zK9WG3HAwplBVc1rY_hQ
+
+jobs:
+  deploy-exec:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Nạp thông tin đăng nhập clasp
+        env:
+          CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
+        run: |
+          [ -n "$CLASPRC_JSON" ] || { echo "::error::Chưa có secret CLASPRC_JSON"; exit 1; }
+          printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
+          chmod 600 "$HOME/.clasprc.json"
+          if jq -e '.tokens' "$HOME/.clasprc.json" > /dev/null; then npm install -g @google/clasp@3.1.3; else npm install -g @google/clasp@2.4.2; fi
+
+      - name: Kiểm tra cấu hình cố định
+        run: |
+          grep -q "\"scriptId\": \"$SCRIPT_ID\"" .clasp.json || { echo "::error::Sai Script ID"; exit 1; }
+          jq -e '.webapp.access == "ANYONE_ANONYMOUS" and .webapp.executeAs == "USER_DEPLOYING"' appsscript.json > /dev/null \
+            || { echo "::error::appsscript.json đã bị đổi quyền truy cập Web App"; exit 1; }
+
+      - name: Đẩy mã (clasp push)
+        run: clasp push --force
+
+      - name: Cập nhật Deployment cố định /exec
+        run: clasp create-deployment -i "$DEPLOYMENT_ID" -d "$(git tag -l --format='%(contents:subject)' "$GITHUB_REF_NAME" | cut -c1-100)"
+
+      - name: Xóa thông tin đăng nhập
+        if: always()
+        run: rm -f "$HOME/.clasprc.json"
