@@ -23,9 +23,6 @@ jobs:
         with:
           node-version: '20'
 
-      - name: Cài clasp
-        run: npm install -g @google/clasp@2.4.2
-
       - name: Nạp thông tin đăng nhập clasp
         env:
           CLASPRC_JSON: ${{ secrets.CLASPRC_JSON }}
@@ -36,6 +33,19 @@ jobs:
           fi
           printf '%s' "$CLASPRC_JSON" > "$HOME/.clasprc.json"
           chmod 600 "$HOME/.clasprc.json"
+          # Chỉ in tên các khóa cấp cao nhất (không in giá trị) để biết định dạng tệp
+          echo "Các khóa trong .clasprc.json: $(jq -r 'keys | join(", ")' "$HOME/.clasprc.json")"
+
+      - name: Cài clasp đúng phiên bản theo định dạng tệp đăng nhập
+        run: |
+          if jq -e '.tokens' "$HOME/.clasprc.json" > /dev/null; then
+            echo "Tệp đăng nhập dạng clasp 3.x"
+            npm install -g @google/clasp@3.1.3
+          else
+            echo "Tệp đăng nhập dạng clasp 2.x"
+            npm install -g @google/clasp@2.4.2
+          fi
+          clasp --version
 
       - name: Kiểm tra Script ID đúng dự án
         run: |
