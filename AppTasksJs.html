@@ -323,29 +323,71 @@ login() {
                     return watchers.some(w => String(w).trim() === uid);
                 },
 
-                toggleWatchTask(task) {
-                    if (!task) return;
-                    let watchers = task.watchers;
+                // v27: đổi biểu tượng ngay, chỉ cập nhật đúng nhiệm vụ đó (không gán lại cả danh sách),
+                // lưu ngầm; bấm liên tục chỉ gửi trạng thái cuối; lỗi thì hoàn tác và báo.
+                _parseWatchers(task) {
+                    let watchers = task && task.watchers;
                     if (typeof watchers === 'string') {
-                        try { watchers = JSON.parse(watchers); } catch(e) { watchers = watchers.split(',').map(s => s.trim()); }
+                        try { watchers = JSON.parse(watchers); } catch(e) { watchers = watchers.split(',').map(s => s.trim()).filter(Boolean); }
                     }
-                    if (!Array.isArray(watchers)) watchers = [];
-                    const uid = String(this.currentUserId).trim();
-                    const idx = watchers.findIndex(w => String(w).trim() === uid);
-                    if (idx !== -1) {
-                        watchers.splice(idx, 1);
-                    } else {
-                        watchers.push(uid);
-                    }
-                    task.watchers = [...watchers];
-                    
-                    // Kích hoạt tính phản ứng tức thì cho Alpine.js
-                    if (Array.isArray(this.workTasks)) {
-                        this.workTasks = [...this.workTasks];
-                    }
+                    return Array.isArray(watchers) ? watchers.map(w => String(w).trim()) : [];
+                },
 
-                    if (typeof google !== 'undefined' && google.script && google.script.run) {
-                        google.script.run.toggleWatchTaskInSheet(task.id, this.currentUserId);
+                toggleWatchTask(task) {
+                    if (!task || !task.id) return;
+                    const uid = String(this.currentUserId || '').trim();
+                    if (!uid) return;
+                    const before = this._parseWatchers(task);
+                    const wasWatching = before.indexOf(uid) !== -1;
+                    const want = !wasWatching;
+                    task.watchers = want ? [...before, uid] : before.filter(w => w !== uid);
+
+                    if (typeof google === 'undefined' || !google.script || !google.script.run) return;
+                    if (!this._watchSync) this._watchSync = {};
+                    const key = String(task.id);
+                    const st = this._watchSync[key] || (this._watchSync[key] = { busy: false, want: want, saved: wasWatching });
+                    st.want = want;
+                    if (st.busy) return; // đang lưu: khi xong sẽ gửi tiếp trạng thái cuối nếu khác
+                    this._sendWatch(task, key);
+                },
+
+                _sendWatch(task, key) {
+                    const self = this;
+                    const st = this._watchSync[key];
+                    const uid = String(this.currentUserId || '').trim();
+                    st.busy = true;
+                    const sending = st.want;
+                    const done = () => {
+                        st.busy = false;
+                        if (st.want !== sending) self._sendWatch(task, key);
+                        else delete self._watchSync[key];
+                    };
+                    setTimeout(() => {
+                        google.script.run
+                            .withSuccessHandler(function(res) {
+                                if (res && res.success) {
+                                    st.saved = !!res.isWatching;
+                                    if (st.want === sending && Array.isArray(res.watchers)) {
+                                        const cur = self._parseWatchers(task);
+                                        const same = cur.length === res.watchers.length && cur.every(w => res.watchers.indexOf(w) !== -1);
+                                        if (!same) task.watchers = res.watchers.map(w => String(w));
+                                    }
+                                    done();
+                                } else {
+                                    fail((res && res.message) || '');
+                                }
+                            })
+                            .withFailureHandler(function(err) { fail(err?.message || err); })
+                            .toggleWatchTaskInSheet(task.id, uid, sending);
+                    }, 0);
+                    function fail(msg) {
+                        // Hoàn tác về trạng thái đã lưu gần nhất trên máy chủ
+                        const cur = self._parseWatchers(task).filter(w => w !== uid);
+                        task.watchers = st.saved ? [...cur, uid] : cur;
+                        st.want = st.saved;
+                        st.busy = false;
+                        delete self._watchSync[key];
+                        self.triggerToast('Không lưu được theo dõi, vui lòng thử lại' + (msg ? ' (' + msg + ')' : ''));
                     }
                 },
 

@@ -639,33 +639,44 @@ function deleteDirectionFromSheet(token, taskId, directionId, _clientUser) {
 /**
  * 4. Bật / Tắt theo dõi nhiệm vụ
  */
-function toggleWatchTaskInSheet(token, taskId, _clientUserId) {
+function toggleWatchTaskInSheet(token, taskId, _clientUserId, wantWatch) {
   const currentUser = requireUser_(token);
-  acquireWriteLock_();
   const userId = String(currentUser.id);
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
-  const taskSheet = getTasksSheet_(ss);
-  const rows = taskSheet.getDataRange().getValues();
-
-  for (let i = 1; i < rows.length; i++) {
-    if (String(rows[i][0]) === String(taskId)) {
+  const lock = acquireWriteLock_();
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const taskSheet = getTasksSheet_(ss);
+    const lastRow = taskSheet.getLastRow();
+    if (lastRow < 2) return { success: false, message: 'Không tìm thấy nhiệm vụ!' };
+    // v27: chỉ đọc cột A (mã) và cột T (người theo dõi), không đọc cả sheet
+    const ids = taskSheet.getRange(2, 1, lastRow - 1, 1).getValues();
+    for (let i = 0; i < ids.length; i++) {
+      if (String(ids[i][0]) !== String(taskId)) continue;
+      const cell = taskSheet.getRange(i + 2, 20);
       let watchers = [];
-      if (rows[i][19] && String(rows[i][19]).trim() !== '') {
-        try { watchers = JSON.parse(rows[i][19]); } catch(e) {}
+      const raw = cell.getValue();
+      if (raw && String(raw).trim() !== '') {
+        try { watchers = JSON.parse(raw); } catch(e) {}
       }
-      const idx = watchers.indexOf(String(userId));
-      let isWatching = false;
-      if (idx !== -1) {
-        watchers.splice(idx, 1);
-      } else {
-        watchers.push(String(userId));
-        isWatching = true;
+      if (!Array.isArray(watchers)) watchers = [];
+      watchers = watchers.map(w => String(w).trim());
+      const has = watchers.indexOf(userId) !== -1;
+      // wantWatch: trạng thái cuối cùng người dùng muốn (true/false); không gửi thì đảo trạng thái như cũ
+      const target = (wantWatch === true || wantWatch === false) ? wantWatch : !has;
+      if (target && !has) watchers.push(userId);
+      if (!target && has) watchers = watchers.filter(w => w !== userId);
+      if (target !== has) {
+        cell.setValue(JSON.stringify(watchers));
+        SpreadsheetApp.flush();
       }
-      taskSheet.getRange(i + 1, 20).setValue(JSON.stringify(watchers));
-      return { success: true, isWatching: isWatching, watchers: watchers };
+      try { lock.releaseLock(); } catch (e) {}
+      safeInvalidateCacheServer_();
+      return { success: true, isWatching: target, watchers: watchers };
     }
+    return { success: false, message: 'Không tìm thấy nhiệm vụ!' };
+  } finally {
+    try { lock.releaseLock(); } catch (e) {}
   }
-  return { success: false };
 }
 
 /**
