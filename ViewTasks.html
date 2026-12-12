@@ -92,7 +92,7 @@
                     <div class="flex items-center justify-between gap-2 mb-2">
                         <div class="text-[11px] font-extrabold text-slate-600 uppercase tracking-wide flex items-center gap-1.5">
                             <i class="fa-solid fa-arrows-up-down text-indigo-600 animate-pulse"></i>
-                            <span>Tiêu Điểm Nhiệm Vụ Quan Trọng (Tự động cuộn từ dưới lên)</span>
+                            <span>Tiêu Điểm Nhiệm Vụ Quan Trọng</span>
                         </div>
                         <button @click="boxAutoScrollEnabled = !boxAutoScrollEnabled" 
                                 type="button"
@@ -404,7 +404,6 @@
                         </datalist>
                         <input x-model="qDue" type="date" class="flex-[1_1_150px] h-10 px-3 text-sm border border-slate-300 rounded-[10px]" aria-label="Hạn hoàn thành">
                         <button type="submit" class="ced-btn-primary">Thêm</button>
-                        <span class="basis-full text-[13px] text-slate-500">Phòng, loại việc và các thông tin khác lấy mặc định; bấm vào nhiệm vụ để bổ sung sau.</span>
                     </form>
 
                     <!-- BỘ LỌC ĐA TIÊU CHÍ -->
@@ -1593,9 +1592,8 @@
                             <div>
                                 <h3 class="text-sm font-bold text-slate-800 uppercase flex items-center gap-2">
                                     <i class="fa-solid fa-users text-indigo-600"></i>
-                                    <span>Bảng Năng Suất Nhân Sự (Tách Việc Chủ Trì / Phối Hợp)</span>
+                                    <span>Bảng Năng Suất Nhân Sự</span>
                                 </h3>
-                                <p class="text-[11px] text-slate-500 mt-0.5">Cột <strong>Chủ trì</strong> đối chiếu 1–1 với tổng số nhiệm vụ của phòng ở bảng trên • Cột <strong>Tổng việc</strong> tính theo tổng lượt tham gia (Chủ trì + Phối hợp)</p>
                             </div>
                             <div class="flex items-center gap-2" x-show="statsAllowedDepartments.length > 1">
                                 <label class="text-xs font-bold text-teal-800">Lọc theo Phòng Ban:</label>
